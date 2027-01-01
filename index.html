@@ -112,6 +112,8 @@
            alt="深蓝星空与银河下，一头鲸鱼游过发光的星海，远处海面立着一座灯塔，月光落在水面上"
            decoding="async" draggable="false">
       <div class="letter__shade" aria-hidden="true"></div>
+      <div class="whale__sky" id="whale-sky" aria-hidden="true"></div>
+      <button type="button" class="whale__light" id="whale-light" aria-label="灯塔：连点三下，听它说一句悄悄话" aria-describedby="whale-hint" hidden></button>
 
       <p class="whale__tagline" id="whale-tagline" tabindex="-1"><span>星河是鲸鱼的海，</span><span>灯塔是夜晚的信箱。</span></p>
 
@@ -119,11 +121,13 @@
         <p class="whale__kicker">夜晚 · 大肥鱼送信时间</p>
         <h2 class="whale__status" id="whale-status" tabindex="-1">今晚还没有等到要拆的信。</h2>
         <p class="whale__desc" id="whale-desc">晚霞时写下的信，会在第二天 17:00 以后，由大&#8288;肥&#8288;鱼送来。</p>
+        <p class="whale__hint" id="whale-hint">✦ 嘘，连点三下灯塔，会有一封回信。</p>
         <div class="whale__actions">
           <button type="button" class="mail-button mail-button--primary" id="whale-open-button" data-action="open-unread" hidden>拆开这封信</button>
           <button type="button" class="mail-button mail-button--quiet" id="whale-archive-button" data-action="archive" hidden>以前的信 · 0</button>
         </div>
       </div>
+      <p class="sr-only" id="whale-secret-live" role="status" aria-live="polite"></p>
 
       <button type="button" class="back-button back-button--missed" data-back aria-label="返回封面">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"

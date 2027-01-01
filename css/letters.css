@@ -412,6 +412,7 @@
 
 .whale__tagline {
   position: absolute;
+  z-index: 3;
   left: 50%;
   top: clamp(4.4rem, 9vh, 6rem);
   width: min(94vw, 36rem);
@@ -434,6 +435,7 @@
 
 .whale__mailbox {
   position: absolute;
+  z-index: 3;
   left: 50%;
   bottom: max(clamp(0.85rem, 2.8vh, 1.8rem), env(safe-area-inset-bottom));
   width: min(calc(100% - 2rem), 34rem);
@@ -483,6 +485,151 @@
   justify-content: center;
   gap: 0.6rem;
   margin-top: clamp(0.75rem, 1.8vh, 1.1rem);
+}
+
+/* ---------- 鲸鱼页的小彩蛋：灯塔亮三下，流星和悄悄话 ---------- */
+
+.whale__hint {
+  margin: clamp(0.25rem, 0.55vh, 0.42rem) 0 0;
+  color: rgba(255, 229, 184, 0.68);
+  font-family: var(--font-title);
+  font-size: clamp(0.7rem, 0.9vw, 0.8rem);
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 12px rgba(1, 7, 25, 0.75);
+}
+
+.whale__sky {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.whale__shooting-star {
+  position: absolute;
+  display: block;
+  width: clamp(74px, 9.5vw, 156px);
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 246, 218, 0) 0%, rgba(255, 246, 218, 0.22) 38%, rgba(255, 250, 234, 0.96) 100%);
+  box-shadow: 0 0 6px rgba(255, 234, 176, 0.7);
+  opacity: 0;
+  transform-origin: right center;
+  will-change: transform, opacity;
+  animation: whale-shooting-star 1.55s cubic-bezier(0.22, 0.58, 0.32, 1) both;
+}
+
+.whale__shooting-star:nth-child(1) {
+  left: 69%;
+  top: 9%;
+  animation-delay: 0.05s;
+  animation-duration: 1.45s;
+}
+
+.whale__shooting-star:nth-child(2) {
+  left: 80%;
+  top: 17%;
+  animation-delay: 0.28s;
+  animation-duration: 1.7s;
+}
+
+.whale__shooting-star:nth-child(3) {
+  left: 61%;
+  top: 6%;
+  animation-delay: 0.12s;
+  animation-duration: 1.6s;
+}
+
+.whale__shooting-star:nth-child(4) {
+  left: 72%;
+  top: 24%;
+  animation-delay: 0.46s;
+  animation-duration: 1.85s;
+}
+
+.whale__desc {
+  transition: color 0.45s ease, text-shadow 0.45s ease;
+}
+
+.whale__desc.is-secret {
+  color: #ffe8b8;
+  text-shadow: 0 0 18px rgba(255, 218, 143, 0.58), 0 1px 12px rgba(1, 7, 25, 0.75);
+  animation: whale-secret-in 0.5s var(--ease-soft) both;
+}
+
+.whale__light {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 48%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.whale__light[hidden] {
+  display: none;
+}
+
+.whale__light::before {
+  content: "";
+  position: absolute;
+  inset: 11%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 48%, rgba(255, 240, 190, 0.46) 0%, rgba(255, 224, 166, 0.18) 36%, rgba(255, 224, 166, 0) 70%);
+  opacity: 0.45;
+  transform: scale(0.86);
+  pointer-events: none;
+  animation: lighthouse-breathe 4.8s ease-in-out infinite;
+}
+
+.whale__light.is-pinged::before {
+  animation: lighthouse-ping 0.58s ease-out both;
+}
+
+.whale__light.is-celebrating::before {
+  opacity: 1;
+  transform: scale(1.24);
+  animation: lighthouse-shine 2.4s ease-in-out infinite;
+}
+
+.whale__light:focus-visible {
+  outline: 2px solid #ffe7b0;
+  outline-offset: 3px;
+}
+
+@keyframes lighthouse-breathe {
+  0%, 100% { opacity: 0.32; transform: scale(0.84); }
+  50% { opacity: 0.58; transform: scale(0.94); }
+}
+
+@keyframes lighthouse-ping {
+  0% { opacity: 0.35; transform: scale(0.72); }
+  38% { opacity: 1; transform: scale(1.16); }
+  100% { opacity: 0.45; transform: scale(0.9); }
+}
+
+@keyframes lighthouse-shine {
+  0%, 100% { opacity: 0.78; transform: scale(1.08); }
+  50% { opacity: 1; transform: scale(1.32); }
+}
+
+@keyframes whale-shooting-star {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(152deg) scaleX(0.15); }
+  9% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(-26vw, 22vh, 0) rotate(152deg) scaleX(1); }
+}
+
+@keyframes whale-secret-in {
+  from { opacity: 0.25; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* ---------- 23:00–日出：剩下的夜路 ---------- */
@@ -1184,6 +1331,12 @@
     font-size: clamp(0.8rem, 1.75vw, 0.92rem);
   }
 
+  .whale__hint {
+    margin-top: 0.14rem;
+    font-size: clamp(0.66rem, 1.45vw, 0.76rem);
+    line-height: 1.5;
+  }
+
   /* 夜路页：左图右字 */
   .letter--night .night__photo {
     right: auto;
@@ -1339,6 +1492,11 @@
     margin-top: clamp(0.9rem, 2.2vh, 1.3rem);
   }
 
+  .whale__hint {
+    font-size: clamp(0.72rem, 0.88vw, 0.81rem);
+    letter-spacing: 0.06em;
+  }
+
   /* 夜路页 */
   .letter--night .night__photo {
     padding-bottom: 0;
@@ -1428,6 +1586,10 @@
     background-color: rgba(10, 28, 66, 0.7);
     border-color: rgba(200, 228, 255, 0.72);
   }
+
+  .whale__light:hover::before {
+    opacity: 0.72;
+  }
 }
 
 /* ---------- 很小的手机省一点高度：晚霞页的标题和卡片更紧凑 ---------- */
@@ -1480,5 +1642,19 @@
   .write-sent {
     min-height: 10.8rem;
     gap: 0.3rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whale__shooting-star {
+    display: none;
+    animation: none !important;
+  }
+
+  .whale__light::before,
+  .whale__light.is-pinged::before,
+  .whale__light.is-celebrating::before,
+  .whale__desc.is-secret {
+    animation: none !important;
   }
 }

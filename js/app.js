@@ -47,6 +47,10 @@
   var whaleDesc = document.getElementById('whale-desc');
   var whaleOpenButton = document.getElementById('whale-open-button');
   var whaleArchiveButton = document.getElementById('whale-archive-button');
+  var whalePhoto = whaleSection.querySelector('.letter__photo');
+  var whaleLight = document.getElementById('whale-light');
+  var whaleSky = document.getElementById('whale-sky');
+  var whaleSecretLive = document.getElementById('whale-secret-live');
 
   var nightMessage = document.getElementById('night-message');
   var waitingMessage = document.getElementById('waiting-message');
@@ -63,6 +67,15 @@
   var THEME_KEY = 'xing-letter-theme';
   var DRAFT_KEY = 'xing-letter-draft-v1';
   var MAX_TIMEOUT = 2147483647;
+  var WHALE_SECRETS = [
+    '灯塔亮了三下：今晚的星星，分你一颗。',
+    '灯塔说：无聊也没关系，它替你数着星星。',
+    '大肥鱼托灯塔带句话：夜很长，慢慢走。'
+  ];
+  var EGG_RESET_DELAY = 1800;
+  var EGG_MOMENT_DURATION = 6500;
+  // 灯塔在鲸鱼原图（500×656）里的位置：中心约 (360, 562)，热区略放大一点，手机上也好点。
+  var WHALE_LIGHT_TARGET = { x: 0.72, y: 0.856, width: 0.17, height: 0.18 };
 
   var storage = null;
   try {
@@ -76,6 +89,10 @@
   var letters = [];
   var lastSaved = true;
   var overlay = null;             // null | {type:'arrival'|'reading'|'archive', letterId?, from?}
+  var eggClicks = 0;
+  var eggResetTimer = null;
+  var eggMomentTimer = null;
+  var eggSecretIndex = 0;
 
   function previewNow() {
     return Date.now();
@@ -149,6 +166,8 @@
     section.hidden = false;
     if (animate) restartAnimation(section);
     activeSection = section;
+    if (section === whaleSection) positionWhaleLight();
+    else resetWhaleMoment();
   }
 
   function sectionForMode(mode) {
@@ -173,6 +192,111 @@
     } catch (e) {
       element.focus();
     }
+  }
+
+  // ---------- 鲸鱼页的小彩蛋：连点三下灯塔，听它说一句悄悄话 ----------
+
+  function positionWhaleLight() {
+    if (!whalePhoto || !whaleLight) return;
+    var rect = whalePhoto.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var style = window.getComputedStyle(whalePhoto);
+    var padLeft = parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
+    var padTop = parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth);
+    var contentWidth = rect.width - padLeft - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+    var contentHeight = rect.height - padTop - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth);
+    if (contentWidth <= 0 || contentHeight <= 0) return;
+    var naturalWidth = whalePhoto.naturalWidth || 500;
+    var naturalHeight = whalePhoto.naturalHeight || 656;
+    var scale = Math.min(contentWidth / naturalWidth, contentHeight / naturalHeight);
+    var artWidth = naturalWidth * scale;
+    var artHeight = naturalHeight * scale;
+    var position = (style.objectPosition || '50% 50%').split(/\s+/);
+    var posX = (parseFloat(position[0]) || 0) / 100;
+    var posY = (parseFloat(position[1] !== undefined ? position[1] : position[0]) || 0) / 100;
+    var artLeft = padLeft + (contentWidth - artWidth) * posX;
+    var artTop = padTop + (contentHeight - artHeight) * posY;
+    var sectionRect = whaleSection.getBoundingClientRect();
+    whaleLight.style.left = (rect.left - sectionRect.left + artLeft + artWidth * (WHALE_LIGHT_TARGET.x - WHALE_LIGHT_TARGET.width / 2)) + 'px';
+    whaleLight.style.top = (rect.top - sectionRect.top + artTop + artHeight * (WHALE_LIGHT_TARGET.y - WHALE_LIGHT_TARGET.height / 2)) + 'px';
+    whaleLight.style.width = (artWidth * WHALE_LIGHT_TARGET.width) + 'px';
+    whaleLight.style.height = (artHeight * WHALE_LIGHT_TARGET.height) + 'px';
+    whaleLight.hidden = false;
+  }
+
+  function resetWhaleMoment() {
+    eggClicks = 0;
+    if (eggResetTimer !== null) {
+      clearTimeout(eggResetTimer);
+      eggResetTimer = null;
+    }
+    if (eggMomentTimer !== null) {
+      clearTimeout(eggMomentTimer);
+      eggMomentTimer = null;
+    }
+    whaleSection.classList.remove('is-celebrating');
+    whaleLight.classList.remove('is-pinged');
+    whaleLight.classList.remove('is-celebrating');
+    whaleSky.innerHTML = '';
+    whaleDesc.classList.remove('is-secret');
+    whaleSecretLive.textContent = '';
+  }
+
+  function pingWhaleLight() {
+    whaleLight.classList.remove('is-pinged');
+    void whaleLight.offsetWidth;
+    whaleLight.classList.add('is-pinged');
+  }
+
+  function revealWhaleSecret() {
+    if (eggMomentTimer !== null) return;
+    whaleLight.classList.remove('is-pinged');
+    whaleLight.classList.add('is-celebrating');
+    whaleSection.classList.remove('is-celebrating');
+    void whaleSection.offsetWidth;
+    whaleSection.classList.add('is-celebrating');
+    whaleSky.innerHTML = '<i class="whale__shooting-star"></i><i class="whale__shooting-star"></i><i class="whale__shooting-star"></i><i class="whale__shooting-star"></i>';
+
+    var secret = WHALE_SECRETS[eggSecretIndex % WHALE_SECRETS.length];
+    eggSecretIndex += 1;
+    whaleDesc.classList.remove('is-secret');
+    void whaleDesc.offsetWidth;
+    whaleDesc.textContent = secret;
+    whaleDesc.classList.add('is-secret');
+    whaleSecretLive.textContent = '灯塔轻轻闪了三下。' + secret;
+
+    eggMomentTimer = window.setTimeout(function () {
+      eggMomentTimer = null;
+      whaleSection.classList.remove('is-celebrating');
+      whaleLight.classList.remove('is-celebrating');
+      whaleSky.innerHTML = '';
+      whaleDesc.classList.remove('is-secret');
+      whaleSecretLive.textContent = '';
+      if (snapshot && snapshot.mode === 'whale' && activeSection === whaleSection) {
+        renderPeriodicContent(previewNow());
+      }
+    }, EGG_MOMENT_DURATION);
+  }
+
+  function onWhaleLightClick() {
+    if (currentView !== 'letter' || activeSection !== whaleSection || overlay) return;
+    if (eggMomentTimer !== null) return;
+    eggClicks += 1;
+    pingWhaleLight();
+    if (eggResetTimer !== null) {
+      clearTimeout(eggResetTimer);
+      eggResetTimer = null;
+    }
+    if (eggClicks < 3) {
+      eggResetTimer = window.setTimeout(function () {
+        eggClicks = 0;
+        eggResetTimer = null;
+        whaleLight.classList.remove('is-pinged');
+      }, EGG_RESET_DELAY);
+      return;
+    }
+    eggClicks = 0;
+    revealWhaleSecret();
   }
 
   // ---------- 草稿（只存当天，刷新不丢） ----------
@@ -644,6 +768,9 @@
   });
   window.addEventListener('focus', render);
   window.addEventListener('pageshow', render);
+  window.addEventListener('resize', positionWhaleLight);
+  if (whalePhoto) whalePhoto.addEventListener('load', positionWhaleLight);
+  if (whalePhoto) whalePhoto.addEventListener('animationend', positionWhaleLight);
 
   window.addEventListener('storage', function (event) {
     if (event.key && event.key !== store.STORAGE_KEY) return;
@@ -657,6 +784,7 @@
   });
 
   receiveButton.addEventListener('click', openLetter);
+  whaleLight.addEventListener('click', onWhaleLightClick);
   backButtons.forEach(function (button) {
     button.addEventListener('click', backToCover);
   });

@@ -254,12 +254,27 @@ async function main() {
         ['textarea','#letter-text'], ['meta','.write-form__meta'], ['submit','.write-form__submit'], ['error','#write-error:not([hidden])'],
         ['sent','#write-sent'], ['sentTitle','#write-sent-title'], ['archiveBtn','#dusk-archive-button'], ['banner','#dusk-unread-banner'],
         ['tagline','#whale-tagline'], ['status','#whale-status'], ['desc','#whale-desc'], ['actions','.whale__actions'],
+        ['whaleLight','#whale-light'], ['whaleHint','#whale-hint'],
         ['openBtn','#whale-open-button'], ['whaleArchive','#whale-archive-button'],
         ['nightMessage','#night-message'], ['nightSmall','.night__small'],
         ['waiting','#waiting-message'], ['waitingCenter','.waiting__center']
       ]) pick(boxes, key, selector, activeSection);
     }
     const whaleImg = q('#letter-whale .letter__photo'), nightImg = q('#letter-night .night__photo');
+    const whaleLight = byId('whale-light'), whaleDesc = byId('whale-desc'), whaleSky = byId('whale-sky');
+    const star = whaleSky ? whaleSky.querySelector('.whale__shooting-star') : null;
+    const easter = {
+      lightHidden: whaleLight ? whaleLight.hidden : null,
+      lightClass: whaleLight ? whaleLight.className : null,
+      lightLabel: whaleLight ? whaleLight.getAttribute('aria-label') : null,
+      hint: clean(byId('whale-hint')),
+      celebrating: byId('letter-whale').classList.contains('is-celebrating'),
+      starCount: whaleSky ? whaleSky.querySelectorAll('.whale__shooting-star').length : 0,
+      starDisplay: star ? getComputedStyle(star).display : null,
+      starAnimation: star ? getComputedStyle(star).animationName : null,
+      secretClass: whaleDesc ? whaleDesc.classList.contains('is-secret') : false,
+      live: clean(byId('whale-secret-live'))
+    };
     const mailLayer = byId('mail-layer'), mailCard = byId('mail-card');
     const overlayOn = !mailLayer.hidden;
     let overlay = null;
@@ -296,7 +311,7 @@ async function main() {
       visible: shown.map((section) => section.id), activeSectionInert: activeSection ? activeSection.hasAttribute('inert') : null,
       width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight,
       activeId: active && active.id ? active.id : null, activeTag: active ? active.tagName : null, activeAction: active && active.dataset ? active.dataset.action || null : null,
-      overlay, boxes,
+      overlay, boxes, easter,
       texts: {
         cover: clean(byId('cover-title')), duskTitle: clean(byId('dusk-title')), duskLead: clean(q('.dusk__lead')),
         duskKicker: clean(q('.dusk__kicker')), tagline: clean(byId('whale-tagline')), status: clean(byId('whale-status')),
@@ -350,9 +365,13 @@ async function main() {
   }
   const submit = () => click('.write-form__submit');
   async function pressKey(key) {
-    const map = { Escape: { code: 'Escape', key: 'Escape', vk: 27 }, Tab: { code: 'Tab', key: 'Tab', vk: 9 }, Enter: { code: 'Enter', key: 'Enter', vk: 13 } };
+    const map = {
+      Escape: { code: 'Escape', key: 'Escape', vk: 27 },
+      Tab: { code: 'Tab', key: 'Tab', vk: 9 },
+      Enter: { code: 'Enter', key: 'Enter', vk: 13, text: '\r' },
+    };
     const info = map[key];
-    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: info.key, code: info.code, windowsVirtualKeyCode: info.vk, nativeVirtualKeyCode: info.vk });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: info.key, code: info.code, windowsVirtualKeyCode: info.vk, nativeVirtualKeyCode: info.vk, text: info.text || undefined });
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: info.key, code: info.code, windowsVirtualKeyCode: info.vk, nativeVirtualKeyCode: info.vk });
     await sleep(120);
   }
@@ -404,10 +423,20 @@ async function main() {
       noOverlap(s, 'tagline', 'actions', `${label} 宽屏标题/信箱按钮`);
     }
     boxOrder(s, 'desc', 'actions', `${label} 说明和按钮`);
+    boxOrder(s, 'desc', 'whaleHint', `${label} 说明和彩蛋提示`);
+    boxOrder(s, 'whaleHint', 'actions', `${label} 彩蛋提示和按钮`);
+    inside(s.boxes.whaleHint, s, `${label} 彩蛋提示`);
+    inside(s.boxes.whaleLight, s, `${label} 灯塔热区`);
     for (const key of ['openBtn', 'whaleArchive']) if (s.boxes[key]) inside(s.boxes[key], s, `${label} ${key}`);
     assert.ok(s.rendered.whale.complete && s.rendered.whale.naturalWidth === 500, '鲸鱼图没有正常加载');
     assert.ok(s.rendered.whale.art, '量不到鲸鱼画出来的区域');
     inside(s.rendered.whale.art, s, `${label} 鲸鱼画`);
+    assert.ok(!s.easter.lightHidden, `${label} 灯塔热区没有显示`);
+    const art = s.rendered.whale.art, light = s.boxes.whaleLight;
+    const lightX = (light.left + light.right) / 2, lightY = (light.top + light.bottom) / 2;
+    assert.ok(Math.abs((lightX - art.left) / art.width - 0.72) < 0.025, `${label} 灯塔热区没有对准灯塔（x=${lightX.toFixed(1)}，画=${JSON.stringify(art)}）`);
+    assert.ok(Math.abs((lightY - art.top) / art.height - 0.856) < 0.025, `${label} 灯塔热区没有对准灯塔（y=${lightY.toFixed(1)}，画=${JSON.stringify(art)}）`);
+    assert.ok(light.width >= 40, `${label} 灯塔热区太小，不好点：${light.width}px`);
   }
   function assertNightLayout(s, label) {
     for (const key of ['back', 'kicker', 'nightMessage', 'nightSmall']) inside(s.boxes[key], s, `${label} ${key}`);
@@ -735,6 +764,65 @@ async function main() {
       await pressKey('Escape'); s = await state();
       assert.equal(s.overlay, null); assert.equal(s.activeId, 'dusk-title');
       return `长信 ${longLetter.length} 字能滚动读到底；归档 2 封`;
+    });
+    console.log('\n六、鲸鱼页的小彩蛋');
+    await step('连点三下灯塔：前两下只是亮一下，第三下流星和悄悄话来了', async () => {
+      const SECRET_ONE = '灯塔亮了三下：今晚的星星，分你一颗。';
+      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '20:00:00'), reducedMotion: false });
+      await clickReceive(); let s = await state();
+      assertOnly(s, 'letter-whale');
+      assert.equal(s.easter.hint, '✦嘘，连点三下灯塔，会有一封回信。');
+      assert.ok(s.easter.lightLabel && s.easter.lightLabel.includes('灯塔'));
+      const restingDesc = s.texts.desc;
+      assert.ok(restingDesc.startsWith('晚霞时写下的信'));
+      await click('#whale-light'); s = await state();
+      assert.ok(!s.easter.celebrating, '第一下不应触发彩蛋');
+      assert.equal(s.easter.starCount, 0); assert.equal(s.texts.desc, restingDesc);
+      assert.ok(s.easter.lightClass.includes('is-pinged'), '点一下灯塔应该亮一下');
+      await sleep(1900); s = await state();
+      assert.ok(!s.easter.lightClass.includes('is-pinged'), '太久没点第三下，光晕应该休息');
+      await click('#whale-light'); await click('#whale-light'); s = await state();
+      assert.ok(!s.easter.celebrating, '隔了太久，重新点两下还不该触发');
+      assert.equal(s.easter.starCount, 0); assert.equal(s.texts.desc, restingDesc);
+      await click('#whale-light'); s = await state();
+      assert.ok(s.easter.celebrating, '第三下应该触发彩蛋');
+      assert.equal(s.easter.starCount, 4, '应该出现四颗流星');
+      assert.equal(s.texts.desc, SECRET_ONE, '灯塔的悄悄话没有出现：' + s.texts.desc);
+      assert.ok(s.easter.secretClass); assert.equal(s.easter.live, '灯塔轻轻闪了三下。' + SECRET_ONE);
+      assert.ok(s.easter.lightClass.includes('is-celebrating'));
+      assert.equal(s.easter.starDisplay, 'block'); assert.notEqual(s.easter.starAnimation, 'none');
+      await sleep(450); await screenshot('flow-desktop-lighthouse.png');
+      assert.ok(await waitUntil(async () => {
+        const now = await state();
+        return !now.easter.celebrating && now.easter.starCount === 0 && now.texts.desc === restingDesc && !now.easter.secretClass;
+      }, 8000), '悄悄话应在几秒后自动恢复，流星也应消失');
+      s = await state(); assert.equal(s.easter.live, '');
+      assert.ok(!s.easter.lightClass.includes('is-celebrating'));
+      return '第三下：4 颗流星 + “' + SECRET_ONE + '”';
+    });
+    await step('手机可点、键盘回车可触发；减少动态效果时只留文字', async () => {
+      const SECRET_ONE = '灯塔亮了三下：今晚的星星，分你一颗。';
+      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '20:00:00'), reducedMotion: false });
+      await clickReceive(); let s = await state();
+      await sleep(2000); s = await state();
+      assertOnly(s, 'letter-whale'); assertWhaleLayout(s, '彩蛋手机');
+      for (let i = 0; i < 3; i += 1) await click('#whale-light');
+      s = await state();
+      assert.ok(s.easter.celebrating); assert.equal(s.easter.starCount, 4);
+      assert.equal(s.texts.desc, SECRET_ONE);
+      await sleep(380); await screenshot('flow-mobile-lighthouse.png');
+      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '20:00:00'), reducedMotion: true });
+      await clickReceive(); s = await state();
+      assertOnly(s, 'letter-whale');
+      await evaluate("document.getElementById('whale-light').focus(); true");
+      await pressKey('Enter'); await pressKey('Enter'); await pressKey('Enter'); s = await state();
+      assert.equal(s.activeId, 'whale-light', '灯塔热区应能用键盘聚焦');
+      assert.ok(s.easter.celebrating, '键盘回车连按三下也应触发');
+      assert.equal(s.texts.desc, SECRET_ONE);
+      assert.equal(s.easter.starDisplay, 'none', '减少动态效果时流星应隐藏');
+      assert.equal(s.easter.starAnimation, 'none');
+      await screenshot('flow-desktop-lighthouse-calm.png');
+      return '手机可点、回车可触发；减少动态效果时只显示悄悄话';
     });
     await step('全程没有脚本报错、失败请求或外部资源', async () => {
       assert.deepEqual(pageErrors, [], '脚本报错：\n' + pageErrors.join('\n'));
