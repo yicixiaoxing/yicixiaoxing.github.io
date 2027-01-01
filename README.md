@@ -58,7 +58,7 @@ window.dispatchEvent(new Event('focus'));
 | 换夜路插画 | 覆盖 `assets/wallpaper-night.jpg`（现在 1000×1312 竖图，1000 像素宽足够手机和电脑清晰显示） |
 | 几个时段怎么分 | `js/letter-clock.js` 顶部：`LETTER_START = 17 * HOUR`、`LETTER_END = 19 * HOUR`、`WHALE_START = LETTER_END`、`WHALE_END = 23 * HOUR`、`NIGHT_START = WHALE_END`；日出以后到 17:00 是 `waiting` |
 | 每天最多写多少字、什么时候能读信 | `js/letter-store.js` 顶部 `MAX_LETTER_LENGTH = 500` 以及 `isReadingWindow` / `getDueLetters` 等函数；改规则前记得同步改测试 |
-| 本地存储的键名和数据格式 | `js/letter-store.js` 顶部 `STORAGE_KEY = 'xing-letter-v3'`；每封信含 `id`、`createdAt`、`dayKey`、`text`、`deliverAt`、`openedAt` |
+| 本地存储的键名和数据格式 | `js/letter-store.js` 里的 `STORAGE_KEY = 'xing-letter-letters-v1'`（实际数据存在 `{version: 1, letters: [...]}`）；每封信含 `id`、`createdAt`、`dayKey`、`text`、`deliverAt`、`openedAt` |
 | 白天/黑夜天空、山、太阳、月亮、旧版晚霞/鲸鱼海报排版 | `css/style.css` 顶部的 `:root` 和 `html[data-theme="day"]`，以及各段 `@media` |
 | 新版的晚霞写信卡、鲸鱼信箱、夜路、信封/信纸/归档弹层、动画和手机适配 | `css/letters.css`（它加载在 `style.css` 后面，只补充和覆盖新版需要的部分） |
 | 北京日出日落算法 | `js/letter-clock.js`（按北京经纬度计算，算法改写自 BSD-2-Clause 许可的 SunCalc） |
