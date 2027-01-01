@@ -326,9 +326,30 @@ async function main() {
     };
     const sections = Array.from(document.querySelectorAll('.stage > section'));
     const visible = sections.filter((section) => !section.hidden && getComputedStyle(section).display !== 'none').map((section) => section.id);
-    const message = document.querySelector('#letter-photo:not([hidden]) #photo-message, #letter-waiting:not([hidden]) #waiting-message');
+    const message = document.querySelector('#letter-photo:not([hidden]) #photo-message, #letter-missed:not([hidden]) #missed-message, #letter-waiting:not([hidden]) #waiting-message');
     const back = document.querySelector('.letter:not([hidden]) .back-button');
-    const photo = document.querySelector('#letter-photo .letter__photo');
+    const photo = document.querySelector('.letter:not([hidden]) .letter__photo');
+    // 对于 object-fit: contain 的图片，算出真正画出画面的矩形（不含上下留白）。
+    const artBox = (image) => {
+      if (!image || !image.naturalWidth || getComputedStyle(image).objectFit !== 'contain') return null;
+      const cs = getComputedStyle(image);
+      const rect = image.getBoundingClientRect();
+      const padLeft = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
+      const padTop = parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth);
+      const contentWidth = rect.width - padLeft - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+      const contentHeight = rect.height - padTop - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
+      const scale = Math.min(contentWidth / image.naturalWidth, contentHeight / image.naturalHeight);
+      const artWidth = image.naturalWidth * scale;
+      const artHeight = image.naturalHeight * scale;
+      const [px, py] = cs.objectPosition.split(' ').map((part) => parseFloat(part) / 100);
+      const left = rect.left + padLeft + (contentWidth - artWidth) * (Number.isFinite(px) ? px : 0.5);
+      const top = rect.top + padTop + (contentHeight - artHeight) * (Number.isFinite(py) ? py : 0.5);
+      return {
+        left: round1(left), top: round1(top),
+        right: round1(left + artWidth), bottom: round1(top + artHeight),
+        width: round1(artWidth), height: round1(artHeight)
+      };
+    };
     return {
       theme: document.documentElement.dataset.theme,
       visible,
@@ -343,6 +364,7 @@ async function main() {
       messageFont: message ? getComputedStyle(message).fontSize : null,
       messageColor: message ? getComputedStyle(message).color : null,
       photoLoaded: photo ? { complete: photo.complete, naturalWidth: photo.naturalWidth } : null,
+      photoArt: artBox(photo),
       coverAnimation: document.getElementById('cover').className,
       waitingAnimation: document.getElementById('letter-waiting').className
     };
@@ -393,6 +415,11 @@ async function main() {
       insideViewport(s.back, s);
       assert.ok(!intersects(s.message, s.back), '信的文字和返回按钮叠在一起了');
       assert.equal(s.messageText, expectText);
+      if (expectVisible === 'letter-missed') {
+        assert.ok(s.photoArt, '量不到鲸鱼壁纸画出来的区域');
+        insideViewport(s.photoArt, s);
+        assert.ok(!intersects(s.message, s.photoArt), '「错过」文字压到了鲸鱼壁纸上');
+      }
     }
   }
 
@@ -414,6 +441,7 @@ async function main() {
 
   try {
     const photoText = '祝2027年的你一路走好';
+    const missedText = '你错过了大肥鱼的信';
     const waitingText = '希望能在合适的时间与你遇见，请以后再来吧';
 
     // ---------- 一、电脑（1440×900） ----------
@@ -454,7 +482,7 @@ async function main() {
     });
 
     await step('黑夜等待页', async () => {
-      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '21:00:00') });
+      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '23:30:00') });
       await clickReceive();
       const s = await state();
       assertLayout(s, { width: 1440, height: 900, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
@@ -490,6 +518,25 @@ async function main() {
       return '内容页由时间窗口决定，不依赖主题';
     });
 
+    await step('20:00 错过页（鲸鱼壁纸、左侧文字、返回焦点）', async () => {
+      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '20:00:00') });
+      await clickReceive();
+      const s = await state();
+      assertLayout(s, { width: 1440, height: 900, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      assert.equal(s.photoLoaded.complete, true, '鲸鱼壁纸还没加载完');
+      assert.equal(s.photoLoaded.naturalWidth, 500, '加载到的不是鲸鱼壁纸');
+      assert.equal(s.activeElementId, 'missed-message');
+      assert.ok(s.message.right <= s.photoArt.left + 0.4, '桌面端标题应该在完整鲸鱼画的左侧');
+      await screenshot('desktop-1440-missed-night.png');
+      report.screenshots.push('desktop-1440-missed-night.png');
+      report.layoutSamples['desktop-missed'] = s;
+      await clickBack();
+      const back = await state();
+      assertLayout(back, { width: 1440, height: 900, expectVisible: 'cover', expectTheme: 'night' });
+      assert.equal(back.activeElementId, 'receive-button', '返回封面后焦点应回到“接收”按钮');
+      return `文字框 x=${s.message.left}–${s.message.right}，完整画框 x=${s.photoArt.left}–${s.photoArt.right}`;
+    });
+
     // ---------- 二、平板竖屏（820×1180） ----------
     console.log('\n平板竖屏 820×1180');
 
@@ -509,6 +556,20 @@ async function main() {
       report.screenshots.push('tablet-820-photo.png');
       report.layoutSamples['tablet-photo'] = s;
       return `文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
+    });
+
+    await step('20:00 错过页（鲸鱼壁纸）', async () => {
+      await prepare({ width: 820, height: 1180, mobile: true, when: at('2027-01-01', '20:00:00') });
+      await clickReceive();
+      const s = await state();
+      assertLayout(s, { width: 820, height: 1180, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      assert.equal(s.photoLoaded.complete, true, '鲸鱼壁纸还没加载完');
+      assert.equal(s.photoLoaded.naturalWidth, 500, '加载到的不是鲸鱼壁纸');
+      assert.ok(s.photoArt.bottom <= s.message.top + 0.4, '平板端文字应该排在鲸鱼画下方');
+      await screenshot('tablet-820-missed-night.png');
+      report.screenshots.push('tablet-820-missed-night.png');
+      report.layoutSamples['tablet-missed'] = s;
+      return `画框 y=${s.photoArt.top}–${s.photoArt.bottom}，文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
     });
 
     await step('白天等待页', async () => {
@@ -559,7 +620,7 @@ async function main() {
     });
 
     await step('黑夜等待页', async () => {
-      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '22:00:00') });
+      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '23:30:00') });
       await clickReceive();
       const s = await state();
       assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
@@ -592,6 +653,25 @@ async function main() {
       return '';
     });
 
+    await step('20:00 错过页（鲸鱼壁纸）+ 返回', async () => {
+      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '20:00:00') });
+      await clickReceive();
+      const s = await state();
+      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      assert.equal(s.photoLoaded.complete, true, '鲸鱼壁纸还没加载完');
+      assert.equal(s.photoLoaded.naturalWidth, 500, '加载到的不是鲸鱼壁纸');
+      assert.equal(s.activeElementId, 'missed-message');
+      assert.ok(s.photoArt.bottom <= s.message.top + 0.4, '手机端文字应该排在鲸鱼画下方');
+      await screenshot('mobile-390-missed-night.png');
+      report.screenshots.push('mobile-390-missed-night.png');
+      report.layoutSamples['mobile-missed'] = s;
+      await clickBack();
+      const back = await state();
+      assertLayout(back, { width: 390, height: 844, expectVisible: 'cover', expectTheme: 'night' });
+      assert.equal(back.activeElementId, 'receive-button', '返回封面后焦点应回到“接收”按钮');
+      return `画框 ${s.photoArt.width}×${s.photoArt.height}，文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
+    });
+
     // ---------- 四、小屏手机竖屏（320×568） ----------
     console.log('\n小屏手机 320×568');
 
@@ -622,6 +702,18 @@ async function main() {
       report.screenshots.push('small-320-photo-night.png');
       report.layoutSamples['small-photo'] = s;
       return `文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
+    });
+
+    await step('20:00 错过页（鲸鱼壁纸）', async () => {
+      await prepare({ width: 320, height: 568, mobile: true, when: at('2027-01-01', '20:00:00') });
+      await clickReceive();
+      const s = await state();
+      assertLayout(s, { width: 320, height: 568, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      assert.ok(s.photoArt.bottom <= s.message.top + 0.4, '小屏文字应该排在鲸鱼画下方');
+      await screenshot('small-320-missed-night.png');
+      report.screenshots.push('small-320-missed-night.png');
+      report.layoutSamples['small-missed'] = s;
+      return `画框 y=${s.photoArt.top}–${s.photoArt.bottom}，文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
     });
 
     // ---------- 五、手机横屏（844×390、667×375） ----------
@@ -657,8 +749,20 @@ async function main() {
       return `文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
     });
 
+    await step('20:00 错过页（鲸鱼壁纸）', async () => {
+      await prepare({ width: 844, height: 390, mobile: true, when: at('2027-01-01', '20:00:00') });
+      await clickReceive();
+      const s = await state();
+      assertLayout(s, { width: 844, height: 390, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      await screenshot('landscape-844-missed-night.png');
+      report.screenshots.push('landscape-844-missed-night.png');
+      report.layoutSamples['landscape-missed'] = s;
+      assert.ok(s.message.right <= s.photoArt.left + 0.4, '844×390 横屏的标题应该在鲸鱼画左侧');
+      return `画框 y=${s.photoArt.top}–${s.photoArt.bottom}，文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
+    });
+
     await step('黑夜等待页', async () => {
-      await prepare({ width: 844, height: 390, mobile: true, when: at('2027-01-01', '21:00:00') });
+      await prepare({ width: 844, height: 390, mobile: true, when: at('2027-01-01', '23:30:00') });
       await clickReceive();
       const s = await state();
       assertLayout(s, { width: 844, height: 390, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
@@ -678,7 +782,7 @@ async function main() {
 
     console.log('\n更小的横屏手机 667×375 / 568×320');
 
-    await step('667×375 三种页面', async () => {
+    await step('667×375 四种页面', async () => {
       await prepare({ width: 667, height: 375, mobile: true, when: at('2027-01-01', '10:00:00') });
       assertLayout(await state(), { width: 667, height: 375, expectVisible: 'cover', expectTheme: 'day' });
       await screenshot('landscape-667-cover-day.png');
@@ -692,13 +796,22 @@ async function main() {
       await screenshot('landscape-667-photo-night.png');
       report.screenshots.push('landscape-667-photo-night.png');
       await clickBack();
-      await prepare({ width: 667, height: 375, mobile: true, when: at('2027-01-01', '21:00:00') });
+      await prepare({ width: 667, height: 375, mobile: true, when: at('2027-01-01', '20:00:00') });
+      await clickReceive();
+      const missed = await state();
+      assertLayout(missed, { width: 667, height: 375, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      assert.ok(missed.photoArt.bottom <= missed.message.top + 0.4, '667×375 的文字应该排在鲸鱼画下方');
+      await screenshot('landscape-667-missed-night.png');
+      report.screenshots.push('landscape-667-missed-night.png');
+      report.layoutSamples['landscape-667-missed'] = missed;
+      await clickBack();
+      await prepare({ width: 667, height: 375, mobile: true, when: at('2027-01-01', '23:30:00') });
       await clickReceive();
       assertLayout(await state(), { width: 667, height: 375, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
-      return '封面、等待、照片都放得下';
+      return '封面、等待、晚霞照片、错过页都放得下';
     });
 
-    await step('568×320 三种页面', async () => {
+    await step('568×320 四种页面', async () => {
       await prepare({ width: 568, height: 320, mobile: true, when: at('2027-01-01', '10:00:00') });
       assertLayout(await state(), { width: 568, height: 320, expectVisible: 'cover', expectTheme: 'day' });
       await clickReceive();
@@ -707,13 +820,21 @@ async function main() {
       await prepare({ width: 568, height: 320, mobile: true, when: at('2027-01-01', '17:30:00') });
       await clickReceive();
       assertLayout(await state(), { width: 568, height: 320, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
+      await prepare({ width: 568, height: 320, mobile: true, when: at('2027-01-01', '20:00:00') });
+      await clickReceive();
+      const missed = await state();
+      assertLayout(missed, { width: 568, height: 320, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      assert.ok(missed.photoArt.bottom <= missed.message.top + 0.4, '568×320 的文字应该排在鲸鱼画下方');
+      await screenshot('landscape-568-missed-night.png');
+      report.screenshots.push('landscape-568-missed-night.png');
+      report.layoutSamples['landscape-568-missed'] = missed;
       return '最小横屏也放得下';
     });
 
     // ---------- 六、其他常见电脑尺寸 ----------
     console.log('\n其他电脑尺寸 1366×768 / 1920×1080');
 
-    await step('1366×768 三种页面', async () => {
+    await step('1366×768 四种页面', async () => {
       await prepare({ width: 1366, height: 768, when: at('2027-01-01', '10:00:00') });
       assertLayout(await state(), { width: 1366, height: 768, expectVisible: 'cover', expectTheme: 'day' });
       await clickReceive();
@@ -722,11 +843,19 @@ async function main() {
       await prepare({ width: 1366, height: 768, when: at('2027-01-01', '17:30:00') });
       await clickReceive();
       assertLayout(await state(), { width: 1366, height: 768, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
+      await prepare({ width: 1366, height: 768, when: at('2027-01-01', '20:00:00') });
+      await clickReceive();
+      const missed = await state();
+      assertLayout(missed, { width: 1366, height: 768, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      assert.ok(missed.message.right <= missed.photoArt.left + 0.4, '1366×768 的标题应该在鲸鱼画左侧');
+      await screenshot('desktop-1366-missed-night.png');
+      report.screenshots.push('desktop-1366-missed-night.png');
+      report.layoutSamples['desktop-1366-missed'] = missed;
       return '';
     });
 
-    await step('1920×1080 三种页面', async () => {
-      await prepare({ width: 1920, height: 1080, when: at('2027-01-01', '21:00:00') });
+    await step('1920×1080 四种页面', async () => {
+      await prepare({ width: 1920, height: 1080, when: at('2027-01-01', '23:30:00') });
       assertLayout(await state(), { width: 1920, height: 1080, expectVisible: 'cover', expectTheme: 'night' });
       await clickReceive();
       assertLayout(await state(), { width: 1920, height: 1080, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
@@ -734,7 +863,35 @@ async function main() {
       await prepare({ width: 1920, height: 1080, when: at('2027-01-01', '17:30:00') });
       await clickReceive();
       assertLayout(await state(), { width: 1920, height: 1080, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
+      await prepare({ width: 1920, height: 1080, when: at('2027-01-01', '20:00:00') });
+      await clickReceive();
+      const missed = await state();
+      assertLayout(missed, { width: 1920, height: 1080, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      assert.ok(missed.message.right <= missed.photoArt.left + 0.4, '1920×1080 的标题应该在鲸鱼画左侧');
+      await screenshot('desktop-1920-missed-night.png');
+      report.screenshots.push('desktop-1920-missed-night.png');
+      report.layoutSamples['desktop-1920-missed'] = missed;
       return '';
+    });
+
+    await step('1024×768 四种页面（窄侧边标题）', async () => {
+      await prepare({ width: 1024, height: 768, when: at('2027-01-01', '10:00:00') });
+      assertLayout(await state(), { width: 1024, height: 768, expectVisible: 'cover', expectTheme: 'day' });
+      await clickReceive();
+      assertLayout(await state(), { width: 1024, height: 768, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
+      await clickBack();
+      await prepare({ width: 1024, height: 768, when: at('2027-01-01', '17:30:00') });
+      await clickReceive();
+      assertLayout(await state(), { width: 1024, height: 768, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
+      await prepare({ width: 1024, height: 768, when: at('2027-01-01', '20:00:00') });
+      await clickReceive();
+      const missed = await state();
+      assertLayout(missed, { width: 1024, height: 768, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      assert.ok(missed.message.right <= missed.photoArt.left + 0.4, '1024×768 的标题应该在鲸鱼画左侧');
+      await screenshot('desktop-1024-missed-night.png');
+      report.screenshots.push('desktop-1024-missed-night.png');
+      report.layoutSamples['desktop-1024-missed'] = missed;
+      return `左侧文字框 x=${missed.message.left}–${missed.message.right}，画框 x=${missed.photoArt.left}–${missed.photoArt.right}，字号 ${missed.messageFont}`;
     });
 
     // ---------- 七、页面一直开着，时间自己走过边界 ----------
@@ -759,19 +916,36 @@ async function main() {
       return `到点后 ${now - boundary}ms 内完成切换`;
     });
 
-    await step('19:00:00 一到，照片页自动变回等待页', async () => {
+    await step('19:00:00 一到，晚霞照片页自动换成「错过」页', async () => {
       const boundary = at('2027-01-01', '19:00:00');
       await prepare({ width: 390, height: 844, mobile: true, when: boundary - 2000, dynamic: true });
       await clickReceive();
       let s = await state();
       assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
+      const switched = await waitUntil(async () => (await state()).visible[0] === 'letter-missed', 3500, 40);
+      assert.ok(switched, '到了 19:00 没有自动换成「错过」页');
+      s = await state();
+      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
+      assert.equal(s.activeElementId, 'missed-message');
+      const now = await evaluate('Date.now()');
+      assert.ok(now >= boundary, '在 19:00 之前就切换了');
+      assert.ok(now - boundary < 900, `切换得太晚了：${now - boundary}ms`);
+      return `到点后 ${now - boundary}ms 内完成切换`;
+    });
+
+    await step('23:00:00 一到，「错过」页自动变回等待页', async () => {
+      const boundary = at('2027-01-01', '23:00:00');
+      await prepare({ width: 390, height: 844, mobile: true, when: boundary - 2000, dynamic: true });
+      await clickReceive();
+      let s = await state();
+      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
       const switched = await waitUntil(async () => (await state()).visible[0] === 'letter-waiting', 3500, 40);
-      assert.ok(switched, '到了 19:00 没有自动换成等待页');
+      assert.ok(switched, '到了 23:00 没有自动换回等待页');
       s = await state();
       assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
       assert.equal(s.activeElementId, 'waiting-message');
       const now = await evaluate('Date.now()');
-      assert.ok(now >= boundary, '在 19:00 之前就切换了');
+      assert.ok(now >= boundary, '在 23:00 之前就切回等待页了');
       assert.ok(now - boundary < 900, `切换得太晚了：${now - boundary}ms`);
       return `到点后 ${now - boundary}ms 内完成切换`;
     });
@@ -795,7 +969,7 @@ async function main() {
     console.log('\n动画与收尾');
 
     await step('不减少动态效果时，进场动画能正常结束', async () => {
-      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '21:00:00'), reducedMotion: false });
+      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '23:30:00'), reducedMotion: false });
       await clickReceive();
       await sleep(2300);
       const outcome = await evaluate(`(() => {
@@ -819,12 +993,36 @@ async function main() {
       return JSON.stringify(outcome);
     });
 
+    await step('「错过」页的鲸鱼进场动画能正常结束', async () => {
+      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '20:00:00'), reducedMotion: false });
+      await clickReceive();
+      await sleep(2300);
+      const outcome = await evaluate(`(() => {
+        const section = document.getElementById('letter-missed');
+        const photo = section.querySelector('.letter__photo');
+        const message = document.getElementById('missed-message');
+        return {
+          hidden: section.hidden,
+          photoOpacity: getComputedStyle(photo).opacity,
+          photoTransform: getComputedStyle(photo).transform,
+          messageOpacity: getComputedStyle(message).opacity,
+          animation: getComputedStyle(photo).animationName
+        };
+      })()`);
+      assert.equal(outcome.hidden, false);
+      assert.equal(outcome.photoOpacity, '1');
+      assert.equal(outcome.photoTransform, 'none', '鲸鱼壁纸的进场动画结束后不应残留缩放');
+      assert.equal(outcome.messageOpacity, '1');
+      return JSON.stringify(outcome);
+    });
+
     await step('没有脚本报错、没有失败的请求、没有外部资源', async () => {
       assert.deepEqual(pageErrorEvents, [], '页面有脚本错误');
       assert.deepEqual(networkFailures, [], '有失败的资源请求');
       const external = Array.from(networkUrls).filter((url) => !url.startsWith(baseUrl));
       assert.deepEqual(external, [], '引用了外部资源');
       assert.ok(Array.from(networkUrls).includes(baseUrl + 'assets/wallpaper.jpg'), '没有加载照片');
+      assert.ok(Array.from(networkUrls).includes(baseUrl + 'assets/wallpaper-whale.jpg'), '没有加载鲸鱼壁纸');
       assert.ok(Array.from(networkUrls).includes(baseUrl + 'css/style.css'), '没有加载样式');
       assert.ok(Array.from(networkUrls).includes(baseUrl + 'js/letter-clock.js'), '没有加载时间规则');
       assert.ok(Array.from(networkUrls).includes(baseUrl + 'js/app.js'), '没有加载交互脚本');

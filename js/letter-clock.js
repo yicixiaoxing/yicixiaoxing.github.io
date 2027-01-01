@@ -2,8 +2,8 @@
  * 以此晓星的信 · 时间规则
  *
  * 这个文件只做两件事：
- *   1. 判断此刻是否在「17:00 到 19:00 之前」。一律按北京时间，精确到毫秒；
- *      17:00:00.000 算，19:00:00.000 不算。
+ *   1. 判断此刻该显示哪一封：17:00–19:00 是晚霞那封，19:00–23:00 是「错过」那封，
+ *      其余时间等待。一律按北京时间，精确到毫秒，每一段都是「算开头、不算结尾」。
  *   2. 按北京的日出、日落时间，判断此刻用白天版还是晚上版。
  *
  * 日出日落的算法改写自 SunCalc（Vladimir Agafonkin，BSD-2-Clause），
@@ -24,6 +24,8 @@
   var BEIJING_OFFSET = 8 * HOUR;
   var LETTER_START = 17 * HOUR;
   var LETTER_END = 19 * HOUR;
+  var MISSED_START = 19 * HOUR;
+  var MISSED_END = 23 * HOUR;
 
   // 北京的经纬度（天安门附近）。不管访问者在哪个时区，规则都以北京为准。
   var BEIJING = { lat: 39.9042, lng: 116.4074 };
@@ -53,6 +55,12 @@
   function isLetterWindow(timestamp) {
     var t = msIntoBeijingDay(timestamp);
     return t >= LETTER_START && t < LETTER_END;
+  }
+
+  // 19:00:00.000 ≤ 现在 < 23:00:00.000
+  function isMissedWindow(timestamp) {
+    var t = msIntoBeijingDay(timestamp);
+    return t >= MISSED_START && t < MISSED_END;
   }
 
   // ---------- 日出日落（改写自 SunCalc） ----------
@@ -152,19 +160,25 @@
   }
 
   function getSnapshot(timestamp) {
+    var mode = 'waiting';
+    if (isLetterWindow(timestamp)) {
+      mode = 'photo';
+    } else if (isMissedWindow(timestamp)) {
+      mode = 'missed';
+    }
     return {
       theme: getTheme(timestamp),
-      mode: isLetterWindow(timestamp) ? 'photo' : 'waiting'
+      mode: mode
     };
   }
 
-  // 距离下一次「该换样子」的时刻还有多少毫秒（日出、日落、17:00、19:00）。
+  // 距离下一次「该换样子」的时刻还有多少毫秒（日出、日落、17:00、19:00、23:00）。
   function msUntilNextChange(timestamp) {
     var startOfToday = Math.floor((timestamp + BEIJING_OFFSET) / DAY) * DAY - BEIJING_OFFSET;
     var candidates = [];
 
     [startOfToday, startOfToday + DAY].forEach(function (dayStart) {
-      candidates.push(dayStart + LETTER_START, dayStart + LETTER_END);
+      candidates.push(dayStart + LETTER_START, dayStart + LETTER_END, dayStart + MISSED_END);
       var times = getSunTimes(dayStart + 12 * HOUR);
       candidates.push(times.sunrise, times.sunset);
     });
@@ -182,6 +196,7 @@
     BEIJING: BEIJING,
     beijingParts: beijingParts,
     isLetterWindow: isLetterWindow,
+    isMissedWindow: isMissedWindow,
     getSunTimes: getSunTimes,
     getTheme: getTheme,
     getSnapshot: getSnapshot,

@@ -389,6 +389,14 @@ html[data-theme="night"] .sky__moon {
   box-shadow: 0 12px 34px -18px rgba(17, 10, 24, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
+.back-button--missed {
+  color: #e9f3ff;
+  border-color: rgba(200, 230, 255, 0.50);
+  background-color: rgba(7, 23, 48, 0.44);
+  text-shadow: 0 1px 8px rgba(1, 8, 24, 0.65);
+  box-shadow: 0 12px 34px -18px rgba(0, 6, 22, 0.80), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
 .back-button:active {
   transform: scale(0.97);
 }
@@ -400,6 +408,11 @@ html[data-theme="night"] .sky__moon {
 
 .back-button--photo:focus-visible {
   outline: 2px solid #fff5e6;
+  outline-offset: 4px;
+}
+
+.back-button--missed:focus-visible {
+  outline: 2px solid #dbeeff;
   outline-offset: 4px;
 }
 
@@ -472,6 +485,57 @@ html[data-theme="night"] .sky__moon {
   text-align: center;
   text-wrap: balance;
   text-shadow: 0 2px 22px rgba(26, 13, 31, 0.62), 0 1px 2px rgba(26, 13, 31, 0.55);
+}
+
+/* ---------- 19:00–23:00 的「错过」页 ---------- */
+
+.letter--missed {
+  isolation: isolate;
+  background: #07152f;
+}
+
+/* 同一张鲸鱼图放大、模糊、压暗，只用来铺满剩余空间；上面那张完整清晰的图才是主角。 */
+.letter--missed::before {
+  content: "";
+  position: absolute;
+  inset: -8%;
+  z-index: -2;
+  background: #07152f url("../assets/wallpaper-whale.jpg") center / cover no-repeat;
+  filter: blur(34px) brightness(0.46) saturate(1.14);
+  transform: scale(1.06);
+  pointer-events: none;
+}
+
+/* 手机、平板和 4:3 屏幕：完整的竖幅画放在上面，底部留出一条暗带放文字。 */
+.letter--missed .letter__photo {
+  object-fit: contain;
+  object-position: 50% 0%;
+  padding-bottom: clamp(6.5rem, 21vh, 11rem);
+}
+
+.letter--missed .letter__shade {
+  background:
+    linear-gradient(180deg, rgba(3, 10, 28, 0.30) 0%, rgba(3, 10, 28, 0) 16%, rgba(3, 10, 28, 0) 52%, rgba(3, 10, 28, 0.42) 78%, rgba(3, 10, 28, 0.68) 100%),
+    radial-gradient(80% 56% at 50% 87%, rgba(2, 10, 28, 0.48) 0%, rgba(2, 10, 28, 0) 72%);
+}
+
+.letter__message--missed {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(2.9rem, 9vh, 5.6rem);
+  bottom: max(clamp(2.9rem, 9vh, 5.6rem), env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: 92vw;
+  transform: translateX(-50%);
+  color: #eaf4ff;
+  font-family: var(--font-title);
+  font-size: clamp(1.55rem, 6.2vw, 3.1rem);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 2px 26px rgba(1, 8, 24, 0.88), 0 1px 2px rgba(1, 8, 24, 0.65);
 }
 
 /* ---------- 其余时间的等待页 ---------- */
@@ -559,6 +623,17 @@ html[data-theme="night"] .sky__moon {
   }
 }
 
+@keyframes missed-reveal {
+  from {
+    opacity: 0.32;
+    transform: scale(1.025);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @keyframes soft-rise {
   from {
     opacity: 0;
@@ -610,6 +685,10 @@ html[data-theme="night"] .sky__moon {
 
 .letter--photo.is-entering .letter__photo {
   animation: photo-settle 1.9s var(--ease-out) backwards;
+}
+
+.letter--missed.is-entering .letter__photo {
+  animation: missed-reveal 1.8s var(--ease-out) backwards;
 }
 
 /* ---------- 电脑、横屏平板：露出更多天空，文字放大一些 ---------- */
@@ -670,6 +749,16 @@ html[data-theme="night"] .sky__moon {
     letter-spacing: 0.06em;
   }
 
+  .letter--missed .letter__photo {
+    padding-bottom: clamp(4.4rem, 22vh, 5.6rem);
+  }
+
+  .letter__message--missed {
+    bottom: clamp(1.8rem, 8.5vh, 2.8rem);
+    font-size: clamp(1.2rem, 4.2vw, 1.75rem);
+    line-height: 1.35;
+  }
+
   .letter--waiting {
     padding: 3.6rem 2rem 2.2rem;
   }
@@ -713,6 +802,36 @@ html[data-theme="night"] .sky__moon {
   }
 }
 
+/* ---------- 宽屏电脑 / 横屏平板：完整的画居中占满高度，标题写在左侧模糊区 ---------- */
+
+@media (min-width: 800px) and (min-aspect-ratio: 6 / 5) {
+  .letter--missed .letter__photo {
+    padding-bottom: 0;
+  }
+
+  .letter--missed .letter__shade {
+    background:
+      linear-gradient(90deg, rgba(3, 10, 28, 0.52) 0%, rgba(3, 10, 28, 0) 30%, rgba(3, 10, 28, 0) 70%, rgba(3, 10, 28, 0.52) 100%),
+      linear-gradient(180deg, rgba(3, 10, 28, 0.24) 0%, rgba(3, 10, 28, 0) 16%, rgba(3, 10, 28, 0) 86%, rgba(3, 10, 28, 0.30) 100%);
+  }
+
+  .letter__message--missed {
+    left: clamp(1.2rem, 3vw, 4rem);
+    bottom: clamp(3.4rem, 12vh, 7rem);
+    max-width: calc((100vw - 76.2vh) / 2 - clamp(1.2rem, 3vw, 4rem));
+    transform: none;
+    font-size: clamp(1.3rem, 2.75vw, 3.5rem);
+    line-height: 1.42;
+    letter-spacing: 0.1em;
+    text-align: left;
+  }
+
+  .missed__line {
+    display: block;
+    white-space: nowrap;
+  }
+}
+
 /* 设备支持“鼠标悬停”时才有悬停效果，避免手机上点一下后颜色一直“粘住”。 */
 @media (hover: hover) and (pointer: fine) {
   .receive-button:hover {
@@ -733,6 +852,11 @@ html[data-theme="night"] .sky__moon {
   .back-button--photo:hover {
     background-color: rgba(42, 28, 56, 0.52);
     border-color: rgba(255, 242, 226, 0.72);
+  }
+
+  .back-button--missed:hover {
+    background-color: rgba(17, 45, 86, 0.64);
+    border-color: rgba(208, 233, 255, 0.78);
   }
 
   .back-button--waiting:hover {

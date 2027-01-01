@@ -2,9 +2,9 @@
  * 以此晓星的信 · 页面交互
  *
  * 这个文件负责把时间规则“画”到页面上：
- *   - 封面 → 点“接收” → 17:00–19:00 显示照片页，其余时间显示等待页；
- *   - 照片页 / 等待页 → 点“返回封面” → 回到封面；
- *   - 页面一直开着时，到了下一个时间点（日出、日落、17:00、19:00）自动换样子。
+ *   - 封面 → 点“接收” → 17:00–19:00 显示晚霞照片页，19:00–23:00 显示「错过」页，其余时间显示等待页；
+ *   - 任意内容页 → 点“返回封面” → 回到封面；
+ *   - 页面一直开着时，到了下一个时间点（日出、日落、17:00、19:00、23:00）自动换样子。
  */
 (function () {
   'use strict';
@@ -17,15 +17,18 @@
   var root = document.documentElement;
   var cover = document.getElementById('cover');
   var photoSection = document.getElementById('letter-photo');
+  var missedSection = document.getElementById('letter-missed');
   var waitingSection = document.getElementById('letter-waiting');
   var receiveButton = document.getElementById('receive-button');
   var backButtons = Array.prototype.slice.call(document.querySelectorAll('[data-back]'));
   var photoMessage = document.getElementById('photo-message');
+  var missedMessage = document.getElementById('missed-message');
   var waitingMessage = document.getElementById('waiting-message');
   var themeColorMeta = document.getElementById('theme-color');
 
   var THEME_BAR_COLOR = { day: '#bcd9e5', night: '#0b0f27' };
   var PHOTO_BAR_COLOR = '#3a2a45';
+  var MISSED_BAR_COLOR = '#07142f';
   var STORE_KEY = 'xing-letter-theme';
   var MAX_TIMEOUT = 2147483647;
 
@@ -56,6 +59,8 @@
     var color = THEME_BAR_COLOR[snapshot.theme];
     if (currentView === 'letter' && snapshot.mode === 'photo') {
       color = PHOTO_BAR_COLOR;
+    } else if (currentView === 'letter' && snapshot.mode === 'missed') {
+      color = MISSED_BAR_COLOR;
     }
     themeColorMeta.setAttribute('content', color);
   }
@@ -70,7 +75,7 @@
   }
 
   function showSection(section, animate) {
-    var sections = [cover, photoSection, waitingSection];
+    var sections = [cover, photoSection, missedSection, waitingSection];
     sections.forEach(function (item) {
       if (item !== section) {
         item.hidden = true;
@@ -84,11 +89,23 @@
   }
 
   function targetSection() {
-    return snapshot.mode === 'photo' ? photoSection : waitingSection;
+    if (snapshot.mode === 'photo') {
+      return photoSection;
+    }
+    if (snapshot.mode === 'missed') {
+      return missedSection;
+    }
+    return waitingSection;
   }
 
   function messageFor(section) {
-    return section === photoSection ? photoMessage : waitingMessage;
+    if (section === photoSection) {
+      return photoMessage;
+    }
+    if (section === missedSection) {
+      return missedMessage;
+    }
+    return waitingMessage;
   }
 
   function focusElement(element) {
@@ -136,7 +153,7 @@
       applyTheme(next.theme);
     }
 
-    // 用户已经在看信时，时间跨过 17:00 或 19:00 要自动换内容。
+    // 用户已经在看信时，时间跨过 17:00、19:00 或 23:00 要自动换内容。
     if (currentView === 'letter') {
       var target = targetSection();
       if (target !== activeSection) {

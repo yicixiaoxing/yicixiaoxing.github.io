@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#121730" id="theme-color">
   <title>以此晓星的信</title>
-  <meta name="description" content="一封只在每天北京时间 17:00 到 19:00 打开的信。其余时间，希望能在合适的时间与你遇见。">
+  <meta name="description" content="一封每天北京时间 17:00 到 23:00 与你相见的信：傍晚是祝福，入夜是错过；其余时间，希望能在合适的时间与你遇见。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
   <!-- 先套用上次的主题，免得页面打开时闪一下错误的颜色。真正的判断在 JS 里。 -->
@@ -66,7 +66,24 @@
       </button>
     </section>
 
-    <!-- 三、其余时间的信：换一个时间来见。 -->
+    <!-- 三、北京时间 19:00–23:00 的「错过」页：完整的星河鲸鱼画，配一句话。 -->
+    <section class="letter letter--missed" id="letter-missed" aria-labelledby="missed-message" hidden>
+      <img class="letter__photo" src="assets/wallpaper-whale.jpg" width="500" height="656"
+           alt="深蓝星空与银河下，一头鲸鱼游过发光的星海，远处海面立着一座灯塔，月光落在水面上"
+           decoding="async" draggable="false">
+      <div class="letter__shade" aria-hidden="true"></div>
+      <p class="letter__message letter__message--missed" id="missed-message" tabindex="-1"><span class="missed__line">你错过了</span><span class="missed__line">大肥鱼的信</span></p>
+      <button type="button" class="back-button back-button--missed" data-back aria-label="返回封面">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M19 12H5"></path>
+          <path d="m11 6-6 6 6 6"></path>
+        </svg>
+        <span>返回封面</span>
+      </button>
+    </section>
+
+    <!-- 四、其余时间的信：换一个时间来见。 -->
     <section class="letter letter--waiting" id="letter-waiting" aria-labelledby="waiting-message" hidden>
       <div class="waiting__center">
         <span class="waiting__ornament" aria-hidden="true"></span>
