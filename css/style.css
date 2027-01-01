@@ -1,0 +1,779 @@
+/* ==========================================================================
+   以此晓星的信 · 样式
+   1. 颜色和字体：全部写在变量里，换主题只需要改 <html data-theme="...">。
+   2. 背景画：白天（太阳、暖色天空）和夜晚（月亮、星星、深蓝天空）用透明淡入淡出切换。
+   3. 照片页的字体、留白单独调过，避免文字压到小船和前景植物。
+   ========================================================================== */
+
+:root {
+  --font-title: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "FangSong", "STFangsong", "Noto Serif SC", "Songti SC", serif;
+  --font-ui: "Songti SC", "STSong", "Noto Serif SC", "SimSun", "宋体", serif;
+  --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --ease-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* 默认（也是夜晚）的配色 */
+  color-scheme: dark;
+  --ink: #f8ecd9;
+  --ink-soft: rgba(248, 236, 217, 0.72);
+  --line: rgba(248, 236, 217, 0.28);
+  --focus-ring: #ffe4b8;
+  --title-shadow: 0 2px 0 rgba(5, 8, 27, 0.22), 0 0 38px rgba(192, 190, 244, 0.18);
+  --waiting-shadow: 0 0 30px rgba(193, 191, 244, 0.14);
+  --hill-far: rgba(25, 30, 64, 0.64);
+  --hill-near: rgba(10, 14, 36, 0.88);
+  --mist: rgba(177, 160, 210, 0.10);
+
+  --btn-ink: #fcf0dd;
+  --btn-border: rgba(255, 239, 217, 0.56);
+  --btn-bg: rgba(255, 243, 226, 0.055);
+  --btn-bg-hover: rgba(255, 243, 226, 0.14);
+  --btn-halo: rgba(255, 238, 215, 0.18);
+  --btn-shadow: 0 24px 55px -22px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  --back-bg: rgba(255, 245, 231, 0.08);
+  --back-border: rgba(255, 245, 231, 0.38);
+}
+
+html[data-theme="day"] {
+  color-scheme: light;
+  --ink: #392927;
+  --ink-soft: rgba(57, 41, 39, 0.72);
+  --line: rgba(88, 58, 49, 0.30);
+  --focus-ring: #7f3a32;
+  --title-shadow: 0 1px 0 rgba(255, 252, 245, 0.56), 0 18px 36px rgba(103, 69, 49, 0.10);
+  --waiting-shadow: 0 1px 0 rgba(255, 252, 245, 0.46);
+  --hill-far: rgba(132, 116, 128, 0.32);
+  --hill-near: rgba(85, 76, 94, 0.44);
+  --mist: rgba(255, 239, 219, 0.52);
+
+  --btn-ink: #3e2924;
+  --btn-border: rgba(78, 50, 45, 0.48);
+  --btn-bg: rgba(255, 249, 238, 0.42);
+  --btn-bg-hover: rgba(255, 250, 240, 0.74);
+  --btn-halo: rgba(255, 247, 235, 0.56);
+  --btn-shadow: 0 22px 46px -24px rgba(101, 67, 42, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.64);
+
+  --back-bg: rgba(255, 250, 241, 0.34);
+  --back-border: rgba(78, 50, 45, 0.40);
+}
+
+/* ---------- 基础 ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  overflow: hidden;
+  background: #11162e;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 1.8s var(--ease-soft);
+}
+
+img,
+svg {
+  display: block;
+}
+
+button {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+::selection {
+  background: rgba(232, 170, 129, 0.48);
+  color: #2b1c22;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 6px;
+}
+
+/* ---------- 背景画 ---------- */
+
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: #11162e;
+  pointer-events: none;
+}
+
+.sky > div {
+  position: absolute;
+}
+
+.sky__night {
+  inset: 0;
+  background: linear-gradient(180deg, #0b0f27 0%, #131832 27%, #1e2549 53%, #30345f 77%, #47426b 100%);
+}
+
+.sky__daylight {
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(180deg, #bcd9e5 0%, #d5e2dc 24%, #f4e8cf 53%, #f6d7b8 78%, #ecc4a6 100%);
+  transition: opacity 2.2s var(--ease-soft);
+}
+
+html[data-theme="day"] .sky__daylight {
+  opacity: 1;
+}
+
+/* 星星：一颗一颗手摆的，只用 CSS 画，不加载任何图片。 */
+.sky__stars {
+  inset: 0 0 34% 0;
+  opacity: 0;
+  background-image:
+    radial-gradient(circle at 6% 18%, rgba(255, 244, 226, 0.92) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 15% 9%, rgba(255, 244, 226, 0.62) 0 0.9px, transparent 1.4px),
+    radial-gradient(circle at 23% 27%, rgba(255, 236, 205, 0.68) 0 0.8px, transparent 1.3px),
+    radial-gradient(circle at 32% 14%, rgba(255, 244, 226, 0.55) 0 1.3px, transparent 2px),
+    radial-gradient(circle at 41% 32%, rgba(255, 244, 226, 0.72) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 48% 7%, rgba(255, 244, 226, 0.6) 0 1.1px, transparent 1.7px),
+    radial-gradient(circle at 57% 21%, rgba(255, 236, 205, 0.78) 0 0.9px, transparent 1.5px),
+    radial-gradient(circle at 65% 12%, rgba(255, 244, 226, 0.52) 0 1.4px, transparent 2.1px),
+    radial-gradient(circle at 73% 29%, rgba(255, 244, 226, 0.78) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 82% 18%, rgba(255, 244, 226, 0.58) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 91% 33%, rgba(255, 236, 205, 0.62) 0 0.9px, transparent 1.5px),
+    radial-gradient(circle at 95% 8%, rgba(255, 244, 226, 0.54) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 11% 39%, rgba(255, 244, 226, 0.5) 0 0.7px, transparent 1.2px),
+    radial-gradient(circle at 29% 44%, rgba(255, 244, 226, 0.64) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 38% 6%, rgba(255, 244, 226, 0.46) 0 0.8px, transparent 1.3px),
+    radial-gradient(circle at 52% 43%, rgba(255, 244, 226, 0.46) 0 0.7px, transparent 1.2px),
+    radial-gradient(circle at 69% 44%, rgba(255, 244, 226, 0.5) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 77% 6%, rgba(255, 244, 226, 0.76) 0 0.8px, transparent 1.3px),
+    radial-gradient(circle at 88% 24%, rgba(255, 244, 226, 0.42) 0 0.7px, transparent 1.2px),
+    radial-gradient(circle at 3% 29%, rgba(255, 244, 226, 0.5) 0 1px, transparent 1.5px);
+  background-repeat: no-repeat;
+  transition: opacity 1.8s var(--ease-soft);
+}
+
+html[data-theme="night"] .sky__stars {
+  opacity: 0.95;
+}
+
+.sky__sun {
+  top: clamp(4rem, 11vh, 8.5rem);
+  right: clamp(1.4rem, 8vw, 10rem);
+  width: clamp(4.8rem, 9vw, 9rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 36%, #fffbe6 0%, #ffeeaf 40%, #ffdd90 74%, #ffd27d 100%);
+  box-shadow: 0 0 70px 24px rgba(255, 222, 156, 0.46), 0 0 190px 90px rgba(255, 220, 163, 0.28);
+  opacity: 0;
+  transform: translateY(14px) scale(0.92);
+  transition: opacity 1.8s var(--ease-soft), transform 2.3s var(--ease-soft);
+}
+
+html[data-theme="day"] .sky__sun {
+  opacity: 0.96;
+  transform: none;
+}
+
+.sky__moon {
+  top: clamp(4.9rem, 13vh, 8.8rem);
+  right: clamp(1.8rem, 12vw, 12.5rem);
+  width: clamp(2.5rem, 4.2vw, 4.3rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #fff9e9 0%, #f5e8cf 45%, #ddc9a7 82%, #c9b591 100%);
+  box-shadow: 0 0 30px 8px rgba(245, 231, 203, 0.16), 0 0 120px 45px rgba(165, 174, 233, 0.14);
+  opacity: 0;
+  transform: translateY(-10px) scale(0.94);
+  transition: opacity 1.8s var(--ease-soft), transform 2.3s var(--ease-soft);
+}
+
+html[data-theme="night"] .sky__moon {
+  opacity: 0.95;
+  transform: none;
+}
+
+/* 两层远山：颜色带一点透明，前后叠在一起才有雾气感。 */
+.sky__hills {
+  left: -4%;
+  bottom: -1px;
+  width: 108%;
+  background-color: var(--hill-far);
+  transition: background-color 1.8s var(--ease-soft);
+}
+
+.sky__hills--far {
+  height: 34vh;
+  min-height: 170px;
+  max-height: 410px;
+  clip-path: polygon(0 68%, 6% 61%, 13% 64%, 21% 52%, 29% 59%, 38% 62%, 46% 48%, 52% 42%, 58% 46%, 63% 52%, 68% 57%, 74% 62%, 81% 53%, 88% 57%, 94% 51%, 100% 56%, 100% 100%, 0 100%);
+}
+
+.sky__hills--near {
+  height: 22vh;
+  min-height: 120px;
+  max-height: 280px;
+  background-color: var(--hill-near);
+  clip-path: polygon(0 72%, 7% 65%, 16% 68%, 25% 58%, 34% 67%, 42% 72%, 50% 54%, 56% 58%, 63% 68%, 71% 74%, 80% 65%, 88% 70%, 95% 63%, 100% 67%, 100% 100%, 0 100%);
+}
+
+.sky__mist {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44vh;
+  background: linear-gradient(to top, var(--mist) 0%, transparent 100%);
+}
+
+/* ---------- 舞台：一屏之内，不滚动 ---------- */
+
+.stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  outline: none;
+}
+
+.cover,
+.letter {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- 封面 ---------- */
+
+.cover {
+  display: grid;
+  place-items: center;
+  padding: max(4.5rem, 11vh) clamp(1rem, 5vw, 4rem) max(4.5rem, 11vh);
+  text-align: center;
+}
+
+.cover__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(3.1rem, 9.5vh, 6.6rem);
+  transform: translateY(-2.2vh);
+}
+
+.cover__title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-title);
+  font-size: clamp(4.6rem, 22vw, 8.2rem);
+  font-weight: 500;
+  line-height: 1.16;
+  letter-spacing: 0.1em;
+  text-shadow: var(--title-shadow);
+  transition: color 1.8s var(--ease-soft), text-shadow 1.8s var(--ease-soft);
+}
+
+.cover__line {
+  display: block;
+}
+
+/* 立体感的“信纸”按钮：细边框、柔光、浅浅的磨砂玻璃。 */
+.receive-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: clamp(9.2rem, 34vw, 11rem);
+  height: clamp(3.05rem, 6vw, 3.6rem);
+  padding: 0 1.6em;
+  border: 1px solid var(--btn-border);
+  border-radius: 999px;
+  background-color: var(--btn-bg);
+  box-shadow: var(--btn-shadow);
+  color: var(--btn-ink);
+  font-family: var(--font-title);
+  font-size: clamp(1.25rem, 2.1vw, 1.42rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.36em;
+  text-indent: 0.36em;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: transform 0.35s var(--ease-soft), background-color 0.35s ease, border-color 0.35s ease,
+    box-shadow 0.35s ease, color 0.35s ease;
+}
+
+.receive-button::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 1px solid var(--btn-halo);
+  border-radius: inherit;
+  pointer-events: none;
+  transition: inset 0.4s var(--ease-soft), border-color 0.35s ease;
+}
+
+.receive-button__text {
+  position: relative;
+  z-index: 1;
+}
+
+.receive-button:active {
+  transform: scale(0.975);
+}
+
+.receive-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 8px;
+}
+
+/* ---------- 返回封面按钮（两个内容页共用位置，配色各自微调） ---------- */
+
+.back-button {
+  position: absolute;
+  z-index: 3;
+  top: 1.05rem;
+  top: max(1.05rem, env(safe-area-inset-top));
+  left: clamp(1rem, 4.2vw, 2.8rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0.55rem 0.95rem 0.55rem 0.72rem;
+  border: 1px solid var(--back-border);
+  border-radius: 999px;
+  background-color: var(--back-bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: clamp(0.9rem, 1.4vw, 1rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(14px) saturate(1.12);
+  backdrop-filter: blur(14px) saturate(1.12);
+  box-shadow: 0 10px 30px -16px rgba(25, 14, 30, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: background-color 0.3s ease, border-color 0.3s ease, transform 0.3s var(--ease-soft), color 1.8s var(--ease-soft);
+}
+
+.back-button svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  opacity: 0.9;
+}
+
+.back-button--photo {
+  color: #fff6e9;
+  border-color: rgba(255, 242, 226, 0.44);
+  background-color: rgba(30, 20, 40, 0.30);
+  text-shadow: 0 1px 8px rgba(22, 13, 28, 0.45);
+  box-shadow: 0 12px 34px -18px rgba(17, 10, 24, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.back-button:active {
+  transform: scale(0.97);
+}
+
+.back-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.back-button--photo:focus-visible {
+  outline: 2px solid #fff5e6;
+  outline-offset: 4px;
+}
+
+/* ---------- 内容页通用 ---------- */
+
+.letter {
+  overflow: hidden;
+}
+
+.letter__message {
+  margin: 0;
+}
+
+/* 用程序把焦点移到这句话上，是为了让读屏软件读出来；它本身不是按钮，不画焦点框。 */
+.letter__message:focus {
+  outline: none;
+}
+
+.letter__message::selection {
+  background: rgba(255, 235, 206, 0.38);
+  color: inherit;
+}
+
+/* ---------- 17:00–19:00 的照片页 ---------- */
+
+.letter--photo {
+  isolation: isolate;
+  background: #2a1b2e;
+}
+
+.letter__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* 竖屏时往左留一点，几条小船都能入画；横屏时交给下面的媒体查询。 */
+  object-position: 27% 50%;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 顶部压暗一点是为了返回按钮，底部压暗一点是为了文字。 */
+.letter__shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(22, 14, 32, 0.34) 0%, rgba(22, 14, 32, 0) 18%, rgba(22, 14, 32, 0) 42%, rgba(22, 14, 32, 0.22) 62%, rgba(16, 10, 26, 0.55) 100%),
+    linear-gradient(90deg, rgba(20, 12, 28, 0.22) 0%, rgba(20, 12, 28, 0) 28%);
+}
+
+.letter__message--photo {
+  position: absolute;
+  left: 50%;
+  bottom: 1.25rem;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: 92vw;
+  padding-bottom: clamp(8rem, 28vh, 24rem);
+  transform: translateX(-50%);
+  color: #fff6e7;
+  font-family: var(--font-title);
+  font-size: clamp(1.42rem, 6.6vw, 3.9rem);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 2px 22px rgba(26, 13, 31, 0.62), 0 1px 2px rgba(26, 13, 31, 0.55);
+}
+
+/* ---------- 其余时间的等待页 ---------- */
+
+.letter--waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(5.4rem, 13vh, 8.2rem) clamp(1.5rem, 7vw, 4.5rem) clamp(4rem, 10vh, 7rem);
+  text-align: center;
+}
+
+.waiting__center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1.3rem, 3.2vh, 2.2rem);
+  width: min(100%, 72rem);
+  transform: translateY(-1.5vh);
+}
+
+.waiting__ornament {
+  display: block;
+  width: clamp(2.6rem, 6vw, 4.4rem);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line), transparent);
+  opacity: 0.95;
+  transition: background 1.8s var(--ease-soft);
+}
+
+.letter__message--waiting {
+  max-width: 100%;
+  color: var(--ink);
+  font-family: var(--font-title);
+  font-size: clamp(1.42rem, 5.4vw, 2.9rem);
+  font-weight: 500;
+  line-height: 1.95;
+  letter-spacing: 0.09em;
+  text-wrap: balance;
+  text-shadow: var(--waiting-shadow);
+  transition: color 1.8s var(--ease-soft), text-shadow 1.8s var(--ease-soft);
+}
+
+/* ---------- 入场动画 ---------- */
+
+@keyframes letter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes button-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes view-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes photo-settle {
+  from {
+    transform: scale(1.035);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes soft-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes soft-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* backwards：只在进场时生效，动画结束后把控制权还给原本的样式，按钮的悬停效果不会被卡住。 */
+.cover.is-entering .cover__line {
+  animation: letter-rise 0.95s var(--ease-soft) backwards;
+}
+
+.cover.is-entering .cover__line:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.cover.is-entering .cover__line:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+.cover.is-entering .receive-button {
+  animation: button-rise 0.85s var(--ease-soft) 0.46s backwards;
+}
+
+.letter.is-entering {
+  animation: view-fade 0.7s ease both;
+}
+
+.letter.is-entering .back-button {
+  animation: soft-rise 0.7s var(--ease-soft) 0.1s backwards;
+}
+
+.letter.is-entering .letter__message {
+  animation: soft-fade 1s var(--ease-soft) 0.22s backwards;
+}
+
+.letter--photo.is-entering .letter__photo {
+  animation: photo-settle 1.9s var(--ease-out) backwards;
+}
+
+/* ---------- 电脑、横屏平板：露出更多天空，文字放大一些 ---------- */
+
+@media (min-width: 700px) and (min-aspect-ratio: 5 / 4) {
+  .cover__title {
+    font-size: clamp(4rem, 8.5vw, 7.6rem);
+  }
+
+  .letter__photo {
+    object-position: 50% 55%;
+  }
+
+  .letter__message--photo {
+    max-width: 90vw;
+    padding-bottom: clamp(1.8rem, 10vh, 7.5rem);
+    font-size: clamp(1.9rem, 3.1vw, 3.7rem);
+    letter-spacing: 0.1em;
+  }
+}
+
+/* ---------- 横过来的手机：高度很矮，单独收紧间距，保证一屏放得下 ---------- */
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .cover {
+    padding: 1.1rem 1.5rem;
+  }
+
+  .cover__inner {
+    gap: clamp(1.2rem, 5vh, 2rem);
+    transform: translateY(-1vh);
+  }
+
+  .cover__title {
+    font-size: clamp(2.8rem, 14vh, 4.4rem);
+    line-height: 1.1;
+  }
+
+  .receive-button {
+    min-width: 8.6rem;
+    height: 2.9rem;
+    font-size: 1.15rem;
+  }
+
+  .back-button {
+    top: 0.7rem;
+    top: max(0.7rem, env(safe-area-inset-top));
+    left: max(0.8rem, env(safe-area-inset-left));
+    min-height: 44px;
+    padding: 0.45rem 0.85rem 0.45rem 0.62rem;
+    font-size: 0.88rem;
+  }
+
+  .letter__message--photo {
+    max-width: 94vw;
+    padding-bottom: clamp(0.9rem, 4.2vh, 1.8rem);
+    font-size: clamp(1.45rem, 4.4vw, 2.2rem);
+    letter-spacing: 0.06em;
+  }
+
+  .letter--waiting {
+    padding: 3.6rem 2rem 2.2rem;
+  }
+
+  .waiting__center {
+    gap: clamp(0.8rem, 2.6vh, 1.2rem);
+    width: min(100%, 54rem);
+    transform: none;
+  }
+
+  .letter__message--waiting {
+    font-size: clamp(1.25rem, 3.3vw, 1.9rem);
+    line-height: 1.75;
+    letter-spacing: 0.06em;
+  }
+
+  .sky__sun {
+    top: 1.5rem;
+    right: 2rem;
+    width: 4.4rem;
+  }
+
+  .sky__moon {
+    top: 1.6rem;
+    right: 2.4rem;
+    width: 2.2rem;
+  }
+
+  .sky__hills--far {
+    height: 26vh;
+    min-height: 92px;
+  }
+
+  .sky__hills--near {
+    height: 19vh;
+    min-height: 62px;
+  }
+
+  .sky__mist {
+    height: 34vh;
+  }
+}
+
+/* 设备支持“鼠标悬停”时才有悬停效果，避免手机上点一下后颜色一直“粘住”。 */
+@media (hover: hover) and (pointer: fine) {
+  .receive-button:hover {
+    background-color: var(--btn-bg-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--btn-shadow), 0 0 34px -12px var(--btn-halo);
+  }
+
+  .receive-button:hover::after {
+    inset: -10px;
+  }
+
+  .back-button:hover {
+    background-color: rgba(255, 245, 231, 0.18);
+    transform: translateY(-1px);
+  }
+
+  .back-button--photo:hover {
+    background-color: rgba(42, 28, 56, 0.52);
+    border-color: rgba(255, 242, 226, 0.72);
+  }
+
+  .back-button--waiting:hover {
+    background-color: var(--btn-bg-hover);
+  }
+}
+
+/* ---------- 没有 JavaScript 时的说明 ---------- */
+
+.noscript {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: rgba(13, 17, 38, 0.95);
+  color: #f8ecd9;
+  font-family: var(--font-sans);
+  line-height: 1.9;
+  text-align: center;
+}
+
+.noscript p {
+  max-width: 32rem;
+  margin: 0;
+}
+
+/* ---------- 尊重“减少动态效果”的系统设置 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
