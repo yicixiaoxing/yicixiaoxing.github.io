@@ -1,9 +1,9 @@
-// 浏览器自动检查：用无头 Edge（不弹窗口）实际打开页面，模拟不同时间、屏幕尺寸，
-// 点按钮、等倒计时、量文字位置，并把关键画面保存成截图。
+// 新版浏览器的自动检查：用不弹窗口的 Edge 实际打开页面，模拟不同时间与尺寸，
+// 点按钮、填信、刷新、等跨点自动切换，并把关键画面存成截图。
 //
-// 用法：
+// 用法（在本文件所在项目的根目录）：
 //   node tests/ui-check.mjs --out <截图文件夹>
-// 需要本机装有 Microsoft Edge。也可以用环境变量 EDGE_PATH 指定浏览器路径。
+// 需要本机装有 Microsoft Edge；可用环境变量 EDGE_PATH 指定浏览器路径。
 
 import http from 'node:http';
 import path from 'node:path';
@@ -28,43 +28,25 @@ const EDGE_CANDIDATES = [
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
 ].filter(Boolean);
 const edgePath = EDGE_CANDIDATES.find((candidate) => existsSync(candidate));
-if (!edgePath) {
-  throw new Error('找不到 Microsoft Edge。请设置环境变量 EDGE_PATH 后再运行。');
-}
+if (!edgePath) throw new Error('找不到 Microsoft Edge。请设置环境变量 EDGE_PATH 后再运行。');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const at = (day, time) => Date.parse(`${day}T${time}+08:00`);
-const rounded = (value) => Math.round(value * 10) / 10;
-
-// ---------- 一个只读当前文件夹的小服务器，模拟“部署以后的网站” ----------
 
 const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.json': 'application/json; charset=utf-8'
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.png': 'image/png', '.json': 'application/json; charset=utf-8'
 };
 
 const server = http.createServer(async (request, response) => {
   try {
     const urlPath = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-    if (urlPath === '/favicon.ico') {
-      response.writeHead(204);
-      response.end();
-      return;
-    }
+    if (urlPath === '/favicon.ico') { response.writeHead(204); response.end(); return; }
     const relative = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
     const filePath = path.resolve(projectRoot, relative);
-    if (!filePath.startsWith(projectRoot + path.sep)) {
-      response.writeHead(403);
-      response.end('forbidden');
-      return;
-    }
+    if (!filePath.startsWith(projectRoot + path.sep)) { response.writeHead(403); response.end('forbidden'); return; }
     const data = await readFile(filePath);
     response.writeHead(200, {
       'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
@@ -76,35 +58,21 @@ const server = http.createServer(async (request, response) => {
     response.end('not found');
   }
 });
-
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const baseUrl = `http://127.0.0.1:${server.address().port}/`;
+const origin = baseUrl.replace(/\/$/, '');
 
-// ---------- 启动不弹窗口的 Edge ----------
-
-const profileDir = await mkdtemp(path.join(os.tmpdir(), 'xing-letter-edge-'));
+const profileDir = await mkdtemp(path.join(os.tmpdir(), 'xing-letter-v3-edge-'));
 const edge = spawn(edgePath, [
-  '--headless=new',
-  '--hide-scrollbars',
-  '--mute-audio',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--disable-extensions',
-  '--disable-sync',
-  '--disable-background-networking',
-  '--disable-component-update',
-  '--disable-default-apps',
-  '--disable-popup-blocking',
-  '--remote-allow-origins=*',
-  '--remote-debugging-port=0',
-  `--user-data-dir=${profileDir}`,
-  'about:blank'
+  '--headless=new', '--hide-scrollbars', '--mute-audio', '--no-first-run', '--no-default-browser-check',
+  '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update',
+  '--disable-default-apps', '--disable-popup-blocking', '--remote-allow-origins=*', '--remote-debugging-port=0',
+  `--user-data-dir=${profileDir}`, 'about:blank'
 ], { stdio: 'ignore' });
 
 let cdp;
 let currentMockId = null;
 let cleanupDone = false;
-
 async function cleanup() {
   if (cleanupDone) return;
   cleanupDone = true;
@@ -112,7 +80,7 @@ async function cleanup() {
   try { edge.kill(); } catch (error) { /* 已退出 */ }
   await new Promise((resolve) => server.close(resolve));
   await sleep(350);
-  try { await rm(profileDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 }); } catch (error) { /* 临时文件夹删不掉也不影响检查结果 */ }
+  try { await rm(profileDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 120 }); } catch (error) { /* 临时目录删不掉也不影响检查 */ }
 }
 
 function waitForDevToolsPort(timeoutMs = 15000) {
@@ -120,18 +88,11 @@ function waitForDevToolsPort(timeoutMs = 15000) {
     const portFile = path.join(profileDir, 'DevToolsActivePort');
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-      if (edge.exitCode !== null) {
-        reject(new Error(`Edge 启动后马上退出了，退出码 ${edge.exitCode}`));
-        return;
-      }
+      if (edge.exitCode !== null) { reject(new Error(`Edge 启动后马上退出了，退出码 ${edge.exitCode}`)); return; }
       try {
-        const text = await readFile(portFile, 'utf8');
-        const port = Number(text.split(/\r?\n/)[0]);
-        if (port > 0) {
-          resolve(port);
-          return;
-        }
-      } catch (error) { /* 文件还没生成，继续等 */ }
+        const port = Number((await readFile(portFile, 'utf8')).split(/\r?\n/)[0]);
+        if (port > 0) { resolve(port); return; }
+      } catch (error) { /* 还没生成 */ }
       await sleep(100);
     }
     reject(new Error('等不到 Edge 的调试端口'));
@@ -145,12 +106,7 @@ function connectCDP(webSocketUrl) {
     const listeners = new Map();
     let nextId = 0;
     let opened = false;
-
-    const failAll = (error) => {
-      for (const waiter of pending.values()) waiter.reject(error);
-      pending.clear();
-    };
-
+    const failAll = (error) => { for (const waiter of pending.values()) waiter.reject(error); pending.clear(); };
     function send(method, params = {}) {
       return new Promise((resolveCall, rejectCall) => {
         const id = ++nextId;
@@ -158,20 +114,9 @@ function connectCDP(webSocketUrl) {
         ws.send(JSON.stringify({ id, method, params }));
       });
     }
-
-    function on(method, handler) {
-      const handlers = listeners.get(method) || [];
-      handlers.push(handler);
-      listeners.set(method, handlers);
-    }
-
-    ws.addEventListener('open', () => {
-      opened = true;
-      resolve({ send, on, close: () => ws.close() });
-    });
-    ws.addEventListener('error', () => {
-      if (!opened) reject(new Error('连不上 Edge 的调试端口'));
-    });
+    function on(method, handler) { const list = listeners.get(method) || []; list.push(handler); listeners.set(method, list); }
+    ws.addEventListener('open', () => { opened = true; resolve({ send, on, close: () => ws.close() }); });
+    ws.addEventListener('error', () => { if (!opened) reject(new Error('连不上 Edge 的调试端口')); });
     ws.addEventListener('close', () => failAll(new Error('与 Edge 的连接断开了')));
     ws.addEventListener('message', (event) => {
       const message = JSON.parse(typeof event.data === 'string' ? event.data : Buffer.from(event.data).toString('utf8'));
@@ -179,11 +124,8 @@ function connectCDP(webSocketUrl) {
         const waiter = pending.get(message.id);
         if (!waiter) return;
         pending.delete(message.id);
-        if (message.error) {
-          waiter.reject(new Error(`${message.error.message}（${message.error.code}）`));
-        } else {
-          waiter.resolve(message.result);
-        }
+        if (message.error) waiter.reject(new Error(`${message.error.message}（${message.error.code}）`));
+        else waiter.resolve(message.result);
         return;
       }
       for (const handler of listeners.get(message.method) || []) handler(message.params);
@@ -191,7 +133,7 @@ function connectCDP(webSocketUrl) {
   });
 }
 
-let pageErrorEvents = [];
+const pageErrors = [];
 const networkFailures = [];
 const networkUrls = new Set();
 let resolvePageLoad = null;
@@ -201,24 +143,16 @@ async function main() {
   const port = await waitForDevToolsPort();
   const target = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' }).then((response) => response.json());
   cdp = await connectCDP(target.webSocketDebuggerUrl);
-
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
   await cdp.send('Network.enable');
-  cdp.on('Page.loadEventFired', () => {
-    const resolve = resolvePageLoad;
-    resolvePageLoad = null;
-    if (resolve) resolve();
-  });
-
+  cdp.on('Page.loadEventFired', () => { const resolve = resolvePageLoad; resolvePageLoad = null; if (resolve) resolve(); });
   cdp.on('Runtime.exceptionThrown', (event) => {
     const details = event.exceptionDetails || {};
-    pageErrorEvents.push(details.exception?.description || details.text || '未知脚本错误');
+    pageErrors.push(details.exception?.description || details.text || '未知脚本错误');
   });
   cdp.on('Runtime.consoleAPICalled', (event) => {
-    if (event.type === 'error') {
-      pageErrorEvents.push('console.error: ' + event.args.map((arg) => arg.value ?? arg.description ?? '').join(' '));
-    }
+    if (event.type === 'error') pageErrors.push('console.error: ' + event.args.map((arg) => arg.value ?? arg.description ?? '').join(' '));
   });
   cdp.on('Network.responseReceived', (event) => {
     const { url, status } = event.response;
@@ -226,66 +160,43 @@ async function main() {
     if (status >= 400) networkFailures.push(`${status} ${url}`);
   });
   cdp.on('Network.loadingFailed', (event) => {
-    // 取消图片之类的不算错误；真正连不上或超时才算。
-    if (!event.canceled && event.errorText !== 'net::ERR_ABORTED') {
-      networkFailures.push(`${event.errorText} ${event.type || ''}`);
-    }
+    if (!event.canceled && event.errorText !== 'net::ERR_ABORTED') networkFailures.push(`${event.errorText} ${event.type || ''}`);
   });
 
   const evaluate = async (expression) => {
-    const result = await cdp.send('Runtime.evaluate', {
-      expression,
-      awaitPromise: true,
-      returnByValue: true
-    });
-    if (result.exceptionDetails) {
-      throw new Error('页面里的表达式出错：' + (result.exceptionDetails.exception?.description || result.exceptionDetails.text));
-    }
+    const result = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error('页面里的表达式出错：' + (result.exceptionDetails.exception?.description || result.exceptionDetails.text));
     return result.result.value;
   };
-
-  const waitUntil = async (predicate, timeoutMs = 4000, intervalMs = 50) => {
+  const waitUntil = async (predicate, timeoutMs = 4000, intervalMs = 35) => {
     const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      if (await predicate()) return true;
-      await sleep(intervalMs);
-    }
+    while (Date.now() < deadline) { if (await predicate()) return true; await sleep(intervalMs); }
     return false;
   };
 
-  async function prepare({ width, height, mobile = false, when, dynamic = false, reducedMotion = true }) {
+  async function prepare({ width, height, mobile = false, when, dynamic = false, reducedMotion = true, clearStorage = true, seedLetters = [] }) {
     const now = typeof when === 'number' ? when : Date.parse(when);
+    const seedJson = JSON.stringify(Array.isArray(seedLetters) ? seedLetters : []);
     await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width,
-      height,
-      deviceScaleFactor: 1,
-      mobile,
-      screenWidth: width,
-      screenHeight: height,
+      width, height, deviceScaleFactor: 1, mobile, screenWidth: width, screenHeight: height,
       screenOrientation: { angle: width > height ? 90 : 0, type: width > height ? 'landscapePrimary' : 'portraitPrimary' }
     });
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: mobile ? 5 : 1 });
-    await cdp.send('Emulation.setEmulatedMedia', {
-      features: [{ name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' }]
-    });
-
-    if (currentMockId) {
-      await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: currentMockId });
-      currentMockId = null;
-    }
-
-    const nowExpression = dynamic
-      ? `base + (performance.now() - startedAt)`
-      : 'base';
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' }] });
+    if (currentMockId) { await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: currentMockId }); currentMockId = null; }
+    const nowExpression = dynamic ? 'base + (performance.now() - startedAt)' : 'base';
     const mockScript = `
       (() => {
+        ${clearStorage ? 'try { localStorage.clear(); } catch (error) {}' : ''}
+        try {
+          const seed = JSON.parse(${JSON.stringify(seedJson)});
+          if (Array.isArray(seed) && seed.length) localStorage.setItem('xing-letter-letters-v1', JSON.stringify({ version: 1, letters: seed }));
+        } catch (error) {}
         const base = ${now};
         const startedAt = performance.now();
         const RealDate = Date;
         class MockDate extends RealDate {
-          constructor(...args) {
-            if (args.length === 0) { super(${nowExpression}); } else { super(...args); }
-          }
+          constructor(...args) { if (args.length === 0) { super(${nowExpression}); } else { super(...args); } }
           static now() { return ${nowExpression}; }
         }
         window.Date = MockDate;
@@ -293,143 +204,230 @@ async function main() {
     `;
     const added = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: mockScript });
     currentMockId = added.identifier;
-
-    // 先挂好等待器，再导航；loadEventFired 由 main() 里唯一的监听器转交过来。
-    let loadTimer;
-    const pageLoaded = new Promise((resolve, reject) => {
-      loadTimer = setTimeout(() => {
-        resolvePageLoad = null;
-        reject(new Error('页面加载超时'));
-      }, 10000);
-      resolvePageLoad = () => {
-        clearTimeout(loadTimer);
-        resolve();
-      };
+    let timer;
+    const loaded = new Promise((resolve, reject) => {
+      timer = setTimeout(() => { resolvePageLoad = null; reject(new Error('页面加载超时')); }, 12000);
+      resolvePageLoad = () => { clearTimeout(timer); resolve(); };
     });
     await cdp.send('Page.navigate', { url: baseUrl });
-    await pageLoaded;
-    assert.ok(await waitUntil(async () => (await evaluate('document.readyState')) === 'complete', 6000), '页面没有进入 complete 状态');
+    await loaded;
+    assert.ok(await waitUntil(async () => (await evaluate('document.readyState')) === 'complete', 6000), '页面没有进入 complete');
     await evaluate('document.fonts.ready.then(() => true)');
-    await sleep(reducedMotion ? 160 : 260);
+    await sleep(reducedMotion ? 170 : 280);
   }
 
   const state = () => evaluate(`(() => {
-    const round1 = (value) => Math.round(value * 10) / 10;
-    const box = (element) => {
-      if (!element) return null;
-      const rect = element.getBoundingClientRect();
-      return {
-        left: round1(rect.left), top: round1(rect.top),
-        right: round1(rect.right), bottom: round1(rect.bottom),
-        width: round1(rect.width), height: round1(rect.height)
-      };
+    const r1 = (v) => Math.round(v * 10) / 10;
+    const box = (el) => {
+      if (!el || !el.getClientRects().length) return null;
+      const rect = el.getBoundingClientRect();
+      return { left: r1(rect.left), top: r1(rect.top), right: r1(rect.right), bottom: r1(rect.bottom), width: r1(rect.width), height: r1(rect.height) };
     };
-    const sections = Array.from(document.querySelectorAll('.stage > section'));
-    const visible = sections.filter((section) => !section.hidden && getComputedStyle(section).display !== 'none').map((section) => section.id);
-    const message = document.querySelector('#letter-photo:not([hidden]) #photo-message, #letter-missed:not([hidden]) #missed-message, #letter-waiting:not([hidden]) #waiting-message');
-    const back = document.querySelector('.letter:not([hidden]) .back-button');
-    const photo = document.querySelector('.letter:not([hidden]) .letter__photo');
-    // 对于 object-fit: contain 的图片，算出真正画出画面的矩形（不含上下留白）。
+    const byId = (id) => document.getElementById(id);
+    const q = (selector) => document.querySelector(selector);
+    const clean = (el) => el ? el.textContent.replace(/\\s+/g, '') : null;
     const artBox = (image) => {
       if (!image || !image.naturalWidth || getComputedStyle(image).objectFit !== 'contain') return null;
-      const cs = getComputedStyle(image);
-      const rect = image.getBoundingClientRect();
+      const cs = getComputedStyle(image), rect = image.getBoundingClientRect();
       const padLeft = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
       const padTop = parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth);
       const contentWidth = rect.width - padLeft - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
       const contentHeight = rect.height - padTop - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
       const scale = Math.min(contentWidth / image.naturalWidth, contentHeight / image.naturalHeight);
-      const artWidth = image.naturalWidth * scale;
-      const artHeight = image.naturalHeight * scale;
-      const [px, py] = cs.objectPosition.split(' ').map((part) => parseFloat(part) / 100);
-      const left = rect.left + padLeft + (contentWidth - artWidth) * (Number.isFinite(px) ? px : 0.5);
-      const top = rect.top + padTop + (contentHeight - artHeight) * (Number.isFinite(py) ? py : 0.5);
-      return {
-        left: round1(left), top: round1(top),
-        right: round1(left + artWidth), bottom: round1(top + artHeight),
-        width: round1(artWidth), height: round1(artHeight)
-      };
+      const artW = image.naturalWidth * scale, artH = image.naturalHeight * scale;
+      const parts = cs.objectPosition.split(' ');
+      const px = (parseFloat(parts[0]) || 0) / 100, py = (parseFloat(parts[1] ?? parts[0]) || 0) / 100;
+      const left = rect.left + padLeft + (contentWidth - artW) * px, top = rect.top + padTop + (contentHeight - artH) * py;
+      return { left: r1(left), top: r1(top), right: r1(left + artW), bottom: r1(top + artH), width: r1(artW), height: r1(artH) };
     };
+    const sections = Array.from(document.querySelectorAll('.stage > section'));
+    const shown = sections.filter((section) => !section.hidden);
+    const activeSection = shown[0] || null;
+    const pick = (obj, key, selector, root = document) => { const el = root.querySelector(selector); if (el && el.getClientRects().length) obj[key] = box(el); };
+    const boxes = {};
+    pick(boxes, 'coverTitle', '#cover-title'); pick(boxes, 'receive', '#receive-button');
+    if (activeSection) {
+      pick(boxes, 'back', '.back-button', activeSection);
+      pick(boxes, 'kicker', '.dusk__kicker, .whale__kicker, .night__kicker', activeSection);
+      for (const [key, selector] of [
+        ['duskTitle','#dusk-title'], ['duskLead','.dusk__lead'], ['duskCard','.dusk__card'], ['writeForm','#write-form'],
+        ['textarea','#letter-text'], ['meta','.write-form__meta'], ['submit','.write-form__submit'], ['error','#write-error:not([hidden])'],
+        ['sent','#write-sent'], ['sentTitle','#write-sent-title'], ['archiveBtn','#dusk-archive-button'], ['banner','#dusk-unread-banner'],
+        ['tagline','#whale-tagline'], ['status','#whale-status'], ['desc','#whale-desc'], ['actions','.whale__actions'],
+        ['openBtn','#whale-open-button'], ['whaleArchive','#whale-archive-button'],
+        ['nightMessage','#night-message'], ['nightSmall','.night__small'],
+        ['waiting','#waiting-message'], ['waitingCenter','.waiting__center']
+      ]) pick(boxes, key, selector, activeSection);
+    }
+    const whaleImg = q('#letter-whale .letter__photo'), nightImg = q('#letter-night .night__photo');
+    const mailLayer = byId('mail-layer'), mailCard = byId('mail-card');
+    const overlayOn = !mailLayer.hidden;
+    let overlay = null;
+    if (overlayOn) {
+      for (const [key, selector, root] of [
+        ['card','#mail-card',document], ['envelope','.envelope',mailCard], ['title','#mail-title',mailCard], ['lead','#arrival-lead',mailCard],
+        ['paper','.paper',mailCard], ['paperText','#letter-content',mailCard], ['paperOpened','#paper-opened',mailCard],
+        ['readerClose','#reader-close',mailCard], ['archiveList','.archive__list',mailCard], ['archiveLead','#archive-lead',mailCard]
+      ]) pick(boxes, 'modal_' + key, selector, root);
+      const paper = q('#letter-content');
+      overlay = {
+        cardClass: mailCard.className,
+        title: clean(q('#mail-title')),
+        lead: clean(q('#arrival-lead')),
+        paperText: paper ? paper.textContent : null,
+        paperOpened: clean(q('#paper-opened')),
+        readerCloseText: clean(q('#reader-close')),
+        archiveLead: clean(q('#archive-lead')),
+        archiveItems: Array.from(document.querySelectorAll('.archive__item')).map((li) => ({
+          openText: clean(li.querySelector('.archive__open')),
+          date: clean(li.querySelector('.archive__date')),
+          excerpt: clean(li.querySelector('.archive__excerpt')),
+          deleteText: clean(li.querySelector('.archive__delete'))
+        })),
+        buttons: Array.from(mailCard.querySelectorAll('button')).filter((b) => b.getClientRects().length).map((b) => ({ id: b.id, action: b.dataset.action || null, text: clean(b), disabled: b.disabled }))
+      };
+    }
+    const letterArea = byId('letter-dusk');
+    const active = document.activeElement;
+    const savedRaw = JSON.parse(localStorage.getItem('xing-letter-letters-v1') || '{"version":1,"letters":[]}');
+    const storedLetters = savedRaw && Array.isArray(savedRaw.letters) ? savedRaw.letters : [];
     return {
       theme: document.documentElement.dataset.theme,
-      visible,
-      width: innerWidth, height: innerHeight,
-      visualWidth: window.visualViewport ? round1(visualViewport.width) : null,
-      scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight,
-      activeElementId: document.activeElement ? document.activeElement.id : null,
-      title: box(document.getElementById('cover-title')),
-      receive: box(document.getElementById('receive-button')),
-      message: box(message), messageText: message ? message.textContent : null,
-      back: box(back),
-      messageFont: message ? getComputedStyle(message).fontSize : null,
-      messageColor: message ? getComputedStyle(message).color : null,
-      photoLoaded: photo ? { complete: photo.complete, naturalWidth: photo.naturalWidth } : null,
-      photoArt: artBox(photo),
-      coverAnimation: document.getElementById('cover').className,
-      waitingAnimation: document.getElementById('letter-waiting').className
+      visible: shown.map((section) => section.id), activeSectionInert: activeSection ? activeSection.hasAttribute('inert') : null,
+      width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight,
+      activeId: active && active.id ? active.id : null, activeTag: active ? active.tagName : null, activeAction: active && active.dataset ? active.dataset.action || null : null,
+      overlay, boxes,
+      texts: {
+        cover: clean(byId('cover-title')), duskTitle: clean(byId('dusk-title')), duskLead: clean(q('.dusk__lead')),
+        duskKicker: clean(q('.dusk__kicker')), tagline: clean(byId('whale-tagline')), status: clean(byId('whale-status')),
+        desc: clean(byId('whale-desc')), nightKicker: clean(q('.night__kicker')), nightMessage: clean(byId('night-message')),
+        nightSmall: clean(q('.night__small')), waiting: clean(byId('waiting-message')),
+        submit: clean(q('.write-form__submit')), sentTitle: clean(byId('write-sent-title')), sentText: clean(q('#write-sent .write-sent__text')),
+        sentWhen: clean(byId('sent-when')), warning: clean(byId('write-save-warning')), error: byId('write-error') && !byId('write-error').hidden ? clean(byId('write-error')) : null,
+        hint: clean(byId('write-hint')), count: clean(byId('char-count')), banner: clean(byId('dusk-unread-text')),
+        archiveBtn: clean(byId('dusk-archive-button')), whaleArchive: clean(byId('whale-archive-button')),
+        openBtn: clean(byId('whale-open-button')), placeholder: byId('letter-text') ? byId('letter-text').placeholder : null,
+        whaleKicker: clean(q('.whale__kicker'))
+      },
+      hidden: {
+        writeForm: byId('write-form').hidden, sent: byId('write-sent').hidden, archiveBtn: byId('dusk-archive-button').hidden,
+        banner: byId('dusk-unread-banner').hidden, openBtn: byId('whale-open-button').hidden, whaleArchive: byId('whale-archive-button').hidden,
+        error: byId('write-error').hidden, saveWarning: byId('write-save-warning').hidden
+      },
+      textarea: byId('letter-text').value, letterText: byId('letter-text').value,
+      duskScroll: letterArea ? { scrollHeight: letterArea.scrollHeight, clientHeight: letterArea.clientHeight, scrollWidth: letterArea.scrollWidth, clientWidth: letterArea.clientWidth } : null,
+      rendered: {
+        whale: { complete: whaleImg.complete, naturalWidth: whaleImg.naturalWidth, art: artBox(whaleImg), css: getComputedStyle(whaleImg).objectFit },
+        night: { complete: nightImg.complete, naturalWidth: nightImg.naturalWidth, art: artBox(nightImg), css: getComputedStyle(nightImg).objectFit }
+      },
+      themeColor: byId('theme-color').content,
+      storedLetters: JSON.parse(JSON.stringify(storedLetters)), draft: localStorage.getItem('xing-letter-draft-v1'),
+      themeStored: localStorage.getItem('xing-letter-theme')
     };
   })()`);
 
-  async function screenshot(fileName) {
+  async function screenshot(name) {
     const result = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true });
-    await writeFile(path.join(outDir, fileName), Buffer.from(result.data, 'base64'));
+    await writeFile(path.join(outDir, name), Buffer.from(result.data, 'base64'));
+    report.screenshots.push(name);
+  }
+  const click = async (selector) => {
+    const result = await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
+    assert.ok(result, `点不到：${selector}`);
+    await sleep(100);
+  };
+  const clickReceive = () => click('#receive-button');
+  const clickBack = () => click('.letter:not([hidden]) .back-button');
+  async function setTextarea(text) {
+    await evaluate(`(() => {
+      const el = document.getElementById('letter-text');
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(el, ${JSON.stringify(text)});
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(70);
+  }
+  const submit = () => click('.write-form__submit');
+  async function pressKey(key) {
+    const map = { Escape: { code: 'Escape', key: 'Escape', vk: 27 }, Tab: { code: 'Tab', key: 'Tab', vk: 9 }, Enter: { code: 'Enter', key: 'Enter', vk: 13 } };
+    const info = map[key];
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: info.key, code: info.code, windowsVirtualKeyCode: info.vk, nativeVirtualKeyCode: info.vk });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: info.key, code: info.code, windowsVirtualKeyCode: info.vk, nativeVirtualKeyCode: info.vk });
+    await sleep(120);
   }
 
-  async function clickReceive() {
-    await evaluate(`document.getElementById('receive-button').click(); true`);
-    await sleep(90);
+  const intersects = (a, b) => Boolean(a && b) && a.left < b.right - 0.4 && a.right > b.left + 0.4 && a.top < b.bottom - 0.4 && a.bottom > b.top + 0.4;
+  const inside = (box, s, label) => {
+    assert.ok(box, `量不到 ${label}`);
+    assert.ok(box.left >= -0.6, `${label} 左边出界：${JSON.stringify(box)}`);
+    assert.ok(box.top >= -0.6, `${label} 上边出界：${JSON.stringify(box)}`);
+    assert.ok(box.right <= s.width + 0.6, `${label} 右边出界（${box.right} > ${s.width}）`);
+    assert.ok(box.bottom <= s.height + 0.6, `${label} 下边出界（${box.bottom} > ${s.height}）`);
+  };
+  const within = (s, inner, outer, label) => {
+    const a = s.boxes[inner], b = s.boxes[outer];
+    assert.ok(a && b, `${label}：量不到元素（${inner}/${outer}）`);
+    assert.ok(a.left >= b.left - 0.9 && a.right <= b.right + 0.9 && a.top >= b.top - 0.9 && a.bottom <= b.bottom + 0.9, `${label} 超出范围：${inner}=${JSON.stringify(a)} 不在 ${outer}=${JSON.stringify(b)} 内`);
+  };
+  const noOverlap = (s, a, b, label) => assert.ok(!intersects(s.boxes[a], s.boxes[b]), `${label}：${a} 与 ${b} 叠在了一起`);
+  const boxOrder = (s, a, b, label) => { assert.ok(s.boxes[a] && s.boxes[b], `${label} 量不到元素`); assert.ok(s.boxes[a].bottom <= s.boxes[b].top + 0.8, `${label}：${a}（底 ${s.boxes[a].bottom}）应在 ${b}（顶 ${s.boxes[b].top}）上方`); };
+
+  function assertOnly(s, id) { assert.deepEqual(s.visible, [id], `显示的区域不对：${JSON.stringify(s.visible)}`); }
+  function assertPageBase(s, width, height) {
+    assert.equal(s.width, width, `视口宽度应为 ${width}`); assert.equal(s.height, height, `视口高度应为 ${height}`);
+    assert.ok(s.scrollWidth <= s.width, `页面出现横向滚动：${s.scrollWidth} > ${s.width}`);
+    assert.ok(s.scrollHeight <= s.height, `页面出现纵向滚动：${s.scrollHeight} > ${s.height}`);
   }
-
-  async function clickBack() {
-    await evaluate(`document.querySelector('.letter:not([hidden]) .back-button').click(); true`);
-    await sleep(90);
+  function assertDuskLayout(s, label) {
+    for (const key of ['back', 'kicker', 'duskTitle', 'duskLead', 'duskCard', 'writeForm', 'textarea', 'meta', 'submit']) inside(s.boxes[key], s, `${label} ${key}`);
+    within(s, 'textarea', 'duskCard', `${label} 输入框`);
+    within(s, 'submit', 'duskCard', `${label} 提交按钮`);
+    boxOrder(s, 'textarea', 'meta', `${label} 输入框与计数`);
+    boxOrder(s, 'meta', 'submit', `${label} 计数与提交`);
+    noOverlap(s, 'duskTitle', 'back', `${label} 标题/返回`);
+    noOverlap(s, 'submit', 'back', `${label} 提交/返回`);
+    assert.ok(s.boxes.back.top <= s.boxes.kicker.top + 1, `${label} 返回按钮压住了开头的小字`);
+    assert.ok(s.duskScroll.scrollHeight <= s.duskScroll.clientHeight + 1.5, `${label} 晚霞页需要滚动才放得下：${JSON.stringify(s.duskScroll)}`);
+    assert.ok(s.duskScroll.scrollWidth <= s.duskScroll.clientWidth + 1, `${label} 晚霞页横向溢出`);
   }
-
-  function intersects(a, b) {
-    return Boolean(a && b) && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-  }
-
-  function insideViewport(box, s) {
-    assert.ok(box, '找不到要检查的元素');
-    assert.ok(box.left >= -0.4, `元素左边超出了屏幕：${JSON.stringify(box)}`);
-    assert.ok(box.top >= -0.4, `元素上边超出了屏幕：${JSON.stringify(box)}`);
-    assert.ok(box.right <= s.width + 0.4, `元素右边超出了屏幕（${box.right} > ${s.width}）：${JSON.stringify(box)}`);
-    assert.ok(box.bottom <= s.height + 0.4, `元素下边超出了屏幕（${box.bottom} > ${s.height}）：${JSON.stringify(box)}`);
-  }
-
-  function assertLayout(s, { width, height, expectVisible, expectTheme, expectText }) {
-    assert.equal(s.theme, expectTheme, `主题不对：页面是 ${s.theme}`);
-    assert.deepEqual(s.visible, [expectVisible], `显示的区域不对：${JSON.stringify(s.visible)}`);
-    assert.equal(s.width, width, `页面宽度不是 ${width}`);
-    assert.equal(s.height, height, `页面高度不是 ${height}`);
-    assert.ok(s.scrollWidth <= s.width, `出现横向滚动：${s.scrollWidth} > ${s.width}`);
-    assert.ok(s.scrollHeight <= s.height, `出现纵向滚动：${s.scrollHeight} > ${s.height}`);
-
-    if (expectVisible === 'cover') {
-      insideViewport(s.title, s);
-      insideViewport(s.receive, s);
-      assert.ok(s.title.bottom <= s.receive.top + 0.4, '封面标题和按钮叠在一起了');
-      assert.equal(s.message, null);
+  function assertWhaleLayout(s, label) {
+    for (const key of ['back', 'tagline', 'status', 'desc', 'kicker']) inside(s.boxes[key], s, `${label} ${key}`);
+    noOverlap(s, 'tagline', 'back', `${label} 标题/返回`);
+    if (s.boxes.tagline.bottom <= s.boxes.status.top + 1) {
+      boxOrder(s, 'tagline', 'status', `${label} 鲸鱼页标题和信箱`);
     } else {
-      insideViewport(s.message, s);
-      insideViewport(s.back, s);
-      assert.ok(!intersects(s.message, s.back), '信的文字和返回按钮叠在一起了');
-      assert.equal(s.messageText, expectText);
-      if (expectVisible === 'letter-missed') {
-        assert.ok(s.photoArt, '量不到鲸鱼壁纸画出来的区域');
-        insideViewport(s.photoArt, s);
-        assert.ok(!intersects(s.message, s.photoArt), '「错过」文字压到了鲸鱼壁纸上');
-      }
+      // 大电脑宽屏：标题在左下，信箱在右侧，是并排的两栏而不是上下叠放。
+      assert.ok(s.boxes.tagline.right <= s.boxes.status.left + 1, `${label} 宽屏标题和右侧信箱应分居两栏`);
+      noOverlap(s, 'tagline', 'status', `${label} 宽屏标题/信箱状态`);
+      noOverlap(s, 'tagline', 'desc', `${label} 宽屏标题/信箱说明`);
+      noOverlap(s, 'tagline', 'actions', `${label} 宽屏标题/信箱按钮`);
     }
+    boxOrder(s, 'desc', 'actions', `${label} 说明和按钮`);
+    for (const key of ['openBtn', 'whaleArchive']) if (s.boxes[key]) inside(s.boxes[key], s, `${label} ${key}`);
+    assert.ok(s.rendered.whale.complete && s.rendered.whale.naturalWidth === 500, '鲸鱼图没有正常加载');
+    assert.ok(s.rendered.whale.art, '量不到鲸鱼画出来的区域');
+    inside(s.rendered.whale.art, s, `${label} 鲸鱼画`);
+  }
+  function assertNightLayout(s, label) {
+    for (const key of ['back', 'kicker', 'nightMessage', 'nightSmall']) inside(s.boxes[key], s, `${label} ${key}`);
+    noOverlap(s, 'nightMessage', 'back', `${label} 文案/返回`);
+    assert.ok(s.rendered.night.complete && s.rendered.night.naturalWidth === 1000, '夜路图没有正常加载');
+    assert.ok(s.rendered.night.art, '量不到夜路画出来的区域');
+    inside(s.rendered.night.art, s, `${label} 夜路画`);
+  }
+  function assertWaitingLayout(s, label) {
+    for (const key of ['back', 'waitingCenter', 'waiting']) inside(s.boxes[key], s, `${label} ${key}`);
+    noOverlap(s, 'waiting', 'back', `${label} 等待文案/返回`);
   }
 
+  const report = { startedAt: new Date().toISOString(), cases: [], screenshots: [], layouts: {}, flows: {} };
   const results = [];
-  const report = { startedAt: new Date().toISOString(), cases: [], screenshots: [], layoutSamples: {} };
-
   async function step(name, fn) {
     try {
       const detail = await fn();
       results.push({ name, ok: true });
+      report.cases.push({ name, ok: true });
       console.log(`  ✓ ${name}${detail ? ' — ' + detail : ''}`);
     } catch (error) {
       results.push({ name, ok: false, error: error.message });
@@ -440,610 +438,324 @@ async function main() {
   }
 
   try {
-    const photoText = '祝2027年的你一路走好';
-    const missedText = '你错过了大肥鱼的信';
-    const waitingText = '希望能在合适的时间与你遇见，请以后再来吧';
+    const DUSK_TEXT = '晚霞正好，写一封给未来的自己吧。';
+    const TAGLINE = '星河是鲸鱼的海，灯塔是夜晚的信箱。';
+    const NIGHT_TEXT = '剩下的夜路，大肥鱼在帮你走。';
+    const WAITING_TEXT = '希望能在合适的时间与你相遇，请以后再来吧。祝2027年的你一路走好。';
+    const LETTER_ONE = '给明天的自己：\n别怕，慢慢走。';
+    const LETTER_TWO = '第二封信：今天的晚霞很好看。';
 
-    // ---------- 一、电脑（1440×900） ----------
-    console.log('\n电脑 1440×900');
+    // ========== 一、十种真实屏幕尺寸 × 四段时间 ==========
+    const views = [
+      ['desktop-1440', 1440, 900, false], ['tablet-820', 820, 1180, true], ['mobile-390', 390, 844, true],
+      ['small-320', 320, 568, true], ['landscape-844', 844, 390, true], ['landscape-667', 667, 375, true],
+      ['landscape-568', 568, 320, true], ['desktop-1024', 1024, 768, false], ['desktop-1366', 1366, 768, false],
+      ['desktop-1920', 1920, 1080, false]
+    ];
+    console.log('\n一、封面和四段时间（10 种尺寸）');
+    for (const [name, width, height, mobile] of views) {
+      await step(`${name} ${width}×${height}`, async () => {
+        const opts = { width, height, mobile };
+        await prepare({ ...opts, when: at('2027-01-01', '10:00:00') });
+        let s = await state();
+        assertOnly(s, 'cover'); assert.equal(s.theme, 'day'); assertPageBase(s, width, height);
+        assert.ok(s.texts.cover.includes('以此晓星的信'));
+        inside(s.boxes.coverTitle, s, '封面标题'); inside(s.boxes.receive, s, '接收按钮'); boxOrder(s, 'coverTitle', 'receive', '封面');
+        if (name === 'desktop-1440' || name === 'mobile-390') await screenshot(`${name}-cover-day.png`);
 
-    await step('黑夜封面', async () => {
-      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '21:00:00') });
-      const s = await state();
-      assertLayout(s, { width: 1440, height: 900, expectVisible: 'cover', expectTheme: 'night' });
-      await screenshot('desktop-1440-cover-night.png');
-      report.screenshots.push('desktop-1440-cover-night.png');
-      report.layoutSamples['desktop-cover-night'] = s;
-      return `标题 ${s.title.width}×${s.title.height}，按钮在 y=${s.receive.top}`;
-    });
+        await prepare({ ...opts, when: at('2027-01-01', '17:30:00') });
+        await clickReceive();
+        s = await state();
+        assertOnly(s, 'letter-dusk'); assert.equal(s.theme, 'night', '冬天 17:30 已日落，配色应是夜'); assertPageBase(s, width, height);
+        assert.equal(s.texts.duskTitle, DUSK_TEXT); assert.equal(s.texts.submit, '交给大肥鱼'); assert.equal(s.texts.placeholder, '想对未来的自己说些什么？');
+        assert.ok(s.hidden.writeForm === false && s.hidden.sent === true && s.hidden.archiveBtn === true && s.hidden.banner === true);
+        assertDuskLayout(s, name);
+        report.layouts[`${name}-dusk`] = { boxes: s.boxes, scroll: s.duskScroll };
+        await screenshot(`${name}-dusk.png`);
 
-    await step('白天封面', async () => {
-      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '10:00:00') });
-      const s = await state();
-      assertLayout(s, { width: 1440, height: 900, expectVisible: 'cover', expectTheme: 'day' });
-      await screenshot('desktop-1440-cover-day.png');
-      report.screenshots.push('desktop-1440-cover-day.png');
-      return '米白暖色的白天版';
-    });
+        await prepare({ ...opts, when: at('2027-01-01', '19:30:00') });
+        await clickReceive(); s = await state();
+        assertOnly(s, 'letter-whale'); assert.equal(s.theme, 'night'); assertPageBase(s, width, height);
+        assert.equal(s.texts.tagline, TAGLINE); assert.equal(s.texts.status, '今晚还没有等到要拆的信。');
+        assert.ok(s.hidden.openBtn && s.hidden.whaleArchive);
+        assertWhaleLayout(s, name);
+        report.layouts[`${name}-whale`] = { boxes: s.boxes, art: s.rendered.whale.art };
+        await screenshot(`${name}-whale-empty.png`);
 
-    await step('白天等待页 + 返回封面 + 焦点', async () => {
-      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '10:00:00') });
-      await clickReceive();
-      let s = await state();
-      assertLayout(s, { width: 1440, height: 900, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
-      assert.equal(s.activeElementId, 'waiting-message', '进入等待页后焦点应在文字上，方便读屏软件朗读');
-      await screenshot('desktop-1440-waiting-day.png');
-      report.screenshots.push('desktop-1440-waiting-day.png');
-      await clickBack();
-      s = await state();
-      assertLayout(s, { width: 1440, height: 900, expectVisible: 'cover', expectTheme: 'day' });
-      assert.equal(s.activeElementId, 'receive-button', '返回封面后焦点应回到“接收”按钮');
-      return '点接收→等待页，点返回→封面';
-    });
+        await prepare({ ...opts, when: at('2027-01-01', '23:30:00') });
+        await clickReceive(); s = await state();
+        assertOnly(s, 'letter-night'); assert.equal(s.theme, 'night'); assertPageBase(s, width, height);
+        assert.equal(s.texts.nightMessage, NIGHT_TEXT);
+        assertNightLayout(s, name);
+        report.layouts[`${name}-night`] = { boxes: s.boxes, art: s.rendered.night.art };
+        await screenshot(`${name}-night.png`);
 
-    await step('黑夜等待页', async () => {
-      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '23:30:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 1440, height: 900, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
-      await screenshot('desktop-1440-waiting-night.png');
-      report.screenshots.push('desktop-1440-waiting-night.png');
-      return `信息字号 ${s.messageFont}`;
-    });
+        await prepare({ ...opts, when: at('2027-01-01', '10:00:00') });
+        await clickReceive(); s = await state();
+        assertOnly(s, 'letter-waiting'); assert.equal(s.theme, 'day'); assertPageBase(s, width, height);
+        assert.equal(s.texts.waiting, WAITING_TEXT); assertWaitingLayout(s, name);
+        await screenshot(`${name}-waiting.png`);
+        await clickBack(); s = await state();
+        assertOnly(s, 'cover'); assert.equal(s.activeId, 'receive-button', '返回封面后焦点应回到接收按钮');
+        return '封面·晚霞·鲸鱼·夜路·白天等待 全部放得下';
+      });
+    }
 
-    await step('17:30 照片页（冬季，夜配色）', async () => {
+    // ========== 二、写信、刷新、草稿、送达与拆信 ==========
+    console.log('\n二、写信 → 刷新 → 第二天送达 → 拆信');
+    await step('空白和超长信会被温和拦住', async () => {
       await prepare({ width: 1440, height: 900, when: at('2027-01-01', '17:30:00') });
       await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 1440, height: 900, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      assert.equal(s.photoLoaded.complete, true, '照片还没加载完');
-      assert.equal(s.photoLoaded.naturalWidth, 1280, '照片宽度不对');
-      assert.equal(s.activeElementId, 'photo-message');
-      await screenshot('desktop-1440-photo-night.png');
-      report.screenshots.push('desktop-1440-photo-night.png');
-      report.layoutSamples['desktop-photo'] = s;
-      await clickBack();
-      const back = await state();
-      assert.deepEqual(back.visible, ['cover']);
-      return `信息字号 ${s.messageFont}，文字框 y=${s.message.top}–${s.message.bottom}`;
-    });
-
-    await step('17:30 照片页（夏季，仍是白天配色）', async () => {
-      await prepare({ width: 1440, height: 900, when: at('2027-06-15', '17:30:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 1440, height: 900, expectVisible: 'letter-photo', expectTheme: 'day', expectText: photoText });
-      await screenshot('desktop-1440-photo-day.png');
-      report.screenshots.push('desktop-1440-photo-day.png');
-      return '内容页由时间窗口决定，不依赖主题';
-    });
-
-    await step('20:00 错过页（鲸鱼壁纸、左侧文字、返回焦点）', async () => {
-      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '20:00:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 1440, height: 900, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      assert.equal(s.photoLoaded.complete, true, '鲸鱼壁纸还没加载完');
-      assert.equal(s.photoLoaded.naturalWidth, 500, '加载到的不是鲸鱼壁纸');
-      assert.equal(s.activeElementId, 'missed-message');
-      assert.ok(s.message.right <= s.photoArt.left + 0.4, '桌面端标题应该在完整鲸鱼画的左侧');
-      await screenshot('desktop-1440-missed-night.png');
-      report.screenshots.push('desktop-1440-missed-night.png');
-      report.layoutSamples['desktop-missed'] = s;
-      await clickBack();
-      const back = await state();
-      assertLayout(back, { width: 1440, height: 900, expectVisible: 'cover', expectTheme: 'night' });
-      assert.equal(back.activeElementId, 'receive-button', '返回封面后焦点应回到“接收”按钮');
-      return `文字框 x=${s.message.left}–${s.message.right}，完整画框 x=${s.photoArt.left}–${s.photoArt.right}`;
-    });
-
-    // ---------- 二、平板竖屏（820×1180） ----------
-    console.log('\n平板竖屏 820×1180');
-
-    await step('白天封面', async () => {
-      await prepare({ width: 820, height: 1180, mobile: true, when: at('2027-01-01', '10:00:00') });
-      const s = await state();
-      assertLayout(s, { width: 820, height: 1180, expectVisible: 'cover', expectTheme: 'day' });
-      return `标题字号 ${s.title.height / 3}px 左右`;
-    });
-
-    await step('照片页', async () => {
-      await prepare({ width: 820, height: 1180, mobile: true, when: at('2027-01-01', '17:30:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 820, height: 1180, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      await screenshot('tablet-820-photo.png');
-      report.screenshots.push('tablet-820-photo.png');
-      report.layoutSamples['tablet-photo'] = s;
-      return `文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
-    });
-
-    await step('20:00 错过页（鲸鱼壁纸）', async () => {
-      await prepare({ width: 820, height: 1180, mobile: true, when: at('2027-01-01', '20:00:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 820, height: 1180, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      assert.equal(s.photoLoaded.complete, true, '鲸鱼壁纸还没加载完');
-      assert.equal(s.photoLoaded.naturalWidth, 500, '加载到的不是鲸鱼壁纸');
-      assert.ok(s.photoArt.bottom <= s.message.top + 0.4, '平板端文字应该排在鲸鱼画下方');
-      await screenshot('tablet-820-missed-night.png');
-      report.screenshots.push('tablet-820-missed-night.png');
-      report.layoutSamples['tablet-missed'] = s;
-      return `画框 y=${s.photoArt.top}–${s.photoArt.bottom}，文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
-    });
-
-    await step('白天等待页', async () => {
-      await prepare({ width: 820, height: 1180, mobile: true, when: at('2027-01-01', '10:00:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 820, height: 1180, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
-      await screenshot('tablet-820-waiting-day.png');
-      report.screenshots.push('tablet-820-waiting-day.png');
-      return `文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
-    });
-
-    // ---------- 三、手机竖屏（390×844） ----------
-    console.log('\n手机竖屏 390×844');
-
-    await step('黑夜封面', async () => {
-      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '21:00:00') });
-      const s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'cover', expectTheme: 'night' });
-      assert.equal(s.visualWidth, 390);
-      await screenshot('mobile-390-cover-night.png');
-      report.screenshots.push('mobile-390-cover-night.png');
-      report.layoutSamples['mobile-cover-night'] = s;
-      return `标题框 y=${s.title.top}–${s.title.bottom}，按钮 y=${s.receive.top}–${s.receive.bottom}`;
-    });
-
-    await step('白天封面', async () => {
-      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '10:00:00') });
-      const s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'cover', expectTheme: 'day' });
-      await screenshot('mobile-390-cover-day.png');
-      report.screenshots.push('mobile-390-cover-day.png');
-      return '与黑夜封面版式一致';
-    });
-
-    await step('白天等待页 + 返回', async () => {
-      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '10:00:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
-      assert.equal(s.activeElementId, 'waiting-message');
-      await screenshot('mobile-390-waiting-day.png');
-      report.screenshots.push('mobile-390-waiting-day.png');
-      report.layoutSamples['mobile-waiting'] = s;
-      await clickBack();
-      assert.deepEqual((await state()).visible, ['cover']);
-      return `换行后文字框 ${s.message.width}×${s.message.height}，字号 ${s.messageFont}`;
-    });
-
-    await step('黑夜等待页', async () => {
-      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '23:30:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
-      await screenshot('mobile-390-waiting-night.png');
-      report.screenshots.push('mobile-390-waiting-night.png');
-      return '';
-    });
-
-    await step('黑夜照片页 + 返回', async () => {
-      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '17:30:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      assert.equal(s.photoLoaded.complete, true);
-      await screenshot('mobile-390-photo-night.png');
-      report.screenshots.push('mobile-390-photo-night.png');
-      report.layoutSamples['mobile-photo'] = s;
-      await clickBack();
-      assert.deepEqual((await state()).visible, ['cover']);
-      return `文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
-    });
-
-    await step('照片页（夏季白天配色）', async () => {
-      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-06-15', '17:30:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-photo', expectTheme: 'day', expectText: photoText });
-      await screenshot('mobile-390-photo-day.png');
-      report.screenshots.push('mobile-390-photo-day.png');
-      return '';
-    });
-
-    await step('20:00 错过页（鲸鱼壁纸）+ 返回', async () => {
-      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '20:00:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      assert.equal(s.photoLoaded.complete, true, '鲸鱼壁纸还没加载完');
-      assert.equal(s.photoLoaded.naturalWidth, 500, '加载到的不是鲸鱼壁纸');
-      assert.equal(s.activeElementId, 'missed-message');
-      assert.ok(s.photoArt.bottom <= s.message.top + 0.4, '手机端文字应该排在鲸鱼画下方');
-      await screenshot('mobile-390-missed-night.png');
-      report.screenshots.push('mobile-390-missed-night.png');
-      report.layoutSamples['mobile-missed'] = s;
-      await clickBack();
-      const back = await state();
-      assertLayout(back, { width: 390, height: 844, expectVisible: 'cover', expectTheme: 'night' });
-      assert.equal(back.activeElementId, 'receive-button', '返回封面后焦点应回到“接收”按钮');
-      return `画框 ${s.photoArt.width}×${s.photoArt.height}，文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
-    });
-
-    // ---------- 四、小屏手机竖屏（320×568） ----------
-    console.log('\n小屏手机 320×568');
-
-    await step('白天封面', async () => {
-      await prepare({ width: 320, height: 568, mobile: true, when: at('2027-01-01', '10:00:00') });
-      const s = await state();
-      assertLayout(s, { width: 320, height: 568, expectVisible: 'cover', expectTheme: 'day' });
-      return `按钮底部 y=${s.receive.bottom}`;
-    });
-
-    await step('白天等待页', async () => {
-      await prepare({ width: 320, height: 568, mobile: true, when: at('2027-01-01', '10:00:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 320, height: 568, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
-      await screenshot('small-320-waiting-day.png');
-      report.screenshots.push('small-320-waiting-day.png');
-      report.layoutSamples['small-waiting'] = s;
-      return `文字框 ${s.message.width}×${s.message.height}，字号 ${s.messageFont}`;
-    });
-
-    await step('黑夜照片页', async () => {
-      await prepare({ width: 320, height: 568, mobile: true, when: at('2027-01-01', '17:30:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 320, height: 568, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      await screenshot('small-320-photo-night.png');
-      report.screenshots.push('small-320-photo-night.png');
-      report.layoutSamples['small-photo'] = s;
-      return `文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
-    });
-
-    await step('20:00 错过页（鲸鱼壁纸）', async () => {
-      await prepare({ width: 320, height: 568, mobile: true, when: at('2027-01-01', '20:00:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 320, height: 568, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      assert.ok(s.photoArt.bottom <= s.message.top + 0.4, '小屏文字应该排在鲸鱼画下方');
-      await screenshot('small-320-missed-night.png');
-      report.screenshots.push('small-320-missed-night.png');
-      report.layoutSamples['small-missed'] = s;
-      return `画框 y=${s.photoArt.top}–${s.photoArt.bottom}，文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
-    });
-
-    // ---------- 五、手机横屏（844×390、667×375） ----------
-    console.log('\n手机横屏 844×390');
-
-    await step('白天封面', async () => {
-      await prepare({ width: 844, height: 390, mobile: true, when: at('2027-01-01', '10:00:00') });
-      const s = await state();
-      assertLayout(s, { width: 844, height: 390, expectVisible: 'cover', expectTheme: 'day' });
-      await screenshot('landscape-844-cover-day.png');
-      report.screenshots.push('landscape-844-cover-day.png');
-      report.layoutSamples['landscape-cover'] = s;
-      return `标题框 y=${s.title.top}–${s.title.bottom}，按钮 y=${s.receive.top}–${s.receive.bottom}`;
-    });
-
-    await step('黑夜封面', async () => {
-      await prepare({ width: 844, height: 390, mobile: true, when: at('2027-01-01', '21:00:00') });
-      const s = await state();
-      assertLayout(s, { width: 844, height: 390, expectVisible: 'cover', expectTheme: 'night' });
-      await screenshot('landscape-844-cover-night.png');
-      report.screenshots.push('landscape-844-cover-night.png');
-      return '';
-    });
-
-    await step('黑夜照片页', async () => {
-      await prepare({ width: 844, height: 390, mobile: true, when: at('2027-01-01', '17:30:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 844, height: 390, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      await screenshot('landscape-844-photo-night.png');
-      report.screenshots.push('landscape-844-photo-night.png');
-      report.layoutSamples['landscape-photo'] = s;
-      return `文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
-    });
-
-    await step('20:00 错过页（鲸鱼壁纸）', async () => {
-      await prepare({ width: 844, height: 390, mobile: true, when: at('2027-01-01', '20:00:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 844, height: 390, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      await screenshot('landscape-844-missed-night.png');
-      report.screenshots.push('landscape-844-missed-night.png');
-      report.layoutSamples['landscape-missed'] = s;
-      assert.ok(s.message.right <= s.photoArt.left + 0.4, '844×390 横屏的标题应该在鲸鱼画左侧');
-      return `画框 y=${s.photoArt.top}–${s.photoArt.bottom}，文字框 y=${s.message.top}–${s.message.bottom}，字号 ${s.messageFont}`;
-    });
-
-    await step('黑夜等待页', async () => {
-      await prepare({ width: 844, height: 390, mobile: true, when: at('2027-01-01', '23:30:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 844, height: 390, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
-      await screenshot('landscape-844-waiting-night.png');
-      report.screenshots.push('landscape-844-waiting-night.png');
-      report.layoutSamples['landscape-waiting'] = s;
-      return `文字框 y=${s.message.top}–${s.message.bottom}，高 ${s.message.height}`;
-    });
-
-    await step('白天等待页', async () => {
-      await prepare({ width: 844, height: 390, mobile: true, when: at('2027-01-01', '10:00:00') });
-      await clickReceive();
-      const s = await state();
-      assertLayout(s, { width: 844, height: 390, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
-      return '';
-    });
-
-    console.log('\n更小的横屏手机 667×375 / 568×320');
-
-    await step('667×375 四种页面', async () => {
-      await prepare({ width: 667, height: 375, mobile: true, when: at('2027-01-01', '10:00:00') });
-      assertLayout(await state(), { width: 667, height: 375, expectVisible: 'cover', expectTheme: 'day' });
-      await screenshot('landscape-667-cover-day.png');
-      report.screenshots.push('landscape-667-cover-day.png');
-      await clickReceive();
-      assertLayout(await state(), { width: 667, height: 375, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
-      await clickBack();
-      await prepare({ width: 667, height: 375, mobile: true, when: at('2027-01-01', '17:30:00') });
-      await clickReceive();
-      assertLayout(await state(), { width: 667, height: 375, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      await screenshot('landscape-667-photo-night.png');
-      report.screenshots.push('landscape-667-photo-night.png');
-      await clickBack();
-      await prepare({ width: 667, height: 375, mobile: true, when: at('2027-01-01', '20:00:00') });
-      await clickReceive();
-      const missed = await state();
-      assertLayout(missed, { width: 667, height: 375, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      assert.ok(missed.photoArt.bottom <= missed.message.top + 0.4, '667×375 的文字应该排在鲸鱼画下方');
-      await screenshot('landscape-667-missed-night.png');
-      report.screenshots.push('landscape-667-missed-night.png');
-      report.layoutSamples['landscape-667-missed'] = missed;
-      await clickBack();
-      await prepare({ width: 667, height: 375, mobile: true, when: at('2027-01-01', '23:30:00') });
-      await clickReceive();
-      assertLayout(await state(), { width: 667, height: 375, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
-      return '封面、等待、晚霞照片、错过页都放得下';
-    });
-
-    await step('568×320 四种页面', async () => {
-      await prepare({ width: 568, height: 320, mobile: true, when: at('2027-01-01', '10:00:00') });
-      assertLayout(await state(), { width: 568, height: 320, expectVisible: 'cover', expectTheme: 'day' });
-      await clickReceive();
-      assertLayout(await state(), { width: 568, height: 320, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
-      await clickBack();
-      await prepare({ width: 568, height: 320, mobile: true, when: at('2027-01-01', '17:30:00') });
-      await clickReceive();
-      assertLayout(await state(), { width: 568, height: 320, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      await prepare({ width: 568, height: 320, mobile: true, when: at('2027-01-01', '20:00:00') });
-      await clickReceive();
-      const missed = await state();
-      assertLayout(missed, { width: 568, height: 320, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      assert.ok(missed.photoArt.bottom <= missed.message.top + 0.4, '568×320 的文字应该排在鲸鱼画下方');
-      await screenshot('landscape-568-missed-night.png');
-      report.screenshots.push('landscape-568-missed-night.png');
-      report.layoutSamples['landscape-568-missed'] = missed;
-      return '最小横屏也放得下';
-    });
-
-    // ---------- 六、其他常见电脑尺寸 ----------
-    console.log('\n其他电脑尺寸 1366×768 / 1920×1080');
-
-    await step('1366×768 四种页面', async () => {
-      await prepare({ width: 1366, height: 768, when: at('2027-01-01', '10:00:00') });
-      assertLayout(await state(), { width: 1366, height: 768, expectVisible: 'cover', expectTheme: 'day' });
-      await clickReceive();
-      assertLayout(await state(), { width: 1366, height: 768, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
-      await clickBack();
-      await prepare({ width: 1366, height: 768, when: at('2027-01-01', '17:30:00') });
-      await clickReceive();
-      assertLayout(await state(), { width: 1366, height: 768, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      await prepare({ width: 1366, height: 768, when: at('2027-01-01', '20:00:00') });
-      await clickReceive();
-      const missed = await state();
-      assertLayout(missed, { width: 1366, height: 768, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      assert.ok(missed.message.right <= missed.photoArt.left + 0.4, '1366×768 的标题应该在鲸鱼画左侧');
-      await screenshot('desktop-1366-missed-night.png');
-      report.screenshots.push('desktop-1366-missed-night.png');
-      report.layoutSamples['desktop-1366-missed'] = missed;
-      return '';
-    });
-
-    await step('1920×1080 四种页面', async () => {
-      await prepare({ width: 1920, height: 1080, when: at('2027-01-01', '23:30:00') });
-      assertLayout(await state(), { width: 1920, height: 1080, expectVisible: 'cover', expectTheme: 'night' });
-      await clickReceive();
-      assertLayout(await state(), { width: 1920, height: 1080, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
-      await clickBack();
-      await prepare({ width: 1920, height: 1080, when: at('2027-01-01', '17:30:00') });
-      await clickReceive();
-      assertLayout(await state(), { width: 1920, height: 1080, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      await prepare({ width: 1920, height: 1080, when: at('2027-01-01', '20:00:00') });
-      await clickReceive();
-      const missed = await state();
-      assertLayout(missed, { width: 1920, height: 1080, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      assert.ok(missed.message.right <= missed.photoArt.left + 0.4, '1920×1080 的标题应该在鲸鱼画左侧');
-      await screenshot('desktop-1920-missed-night.png');
-      report.screenshots.push('desktop-1920-missed-night.png');
-      report.layoutSamples['desktop-1920-missed'] = missed;
-      return '';
-    });
-
-    await step('1024×768 四种页面（窄侧边标题）', async () => {
-      await prepare({ width: 1024, height: 768, when: at('2027-01-01', '10:00:00') });
-      assertLayout(await state(), { width: 1024, height: 768, expectVisible: 'cover', expectTheme: 'day' });
-      await clickReceive();
-      assertLayout(await state(), { width: 1024, height: 768, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
-      await clickBack();
-      await prepare({ width: 1024, height: 768, when: at('2027-01-01', '17:30:00') });
-      await clickReceive();
-      assertLayout(await state(), { width: 1024, height: 768, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      await prepare({ width: 1024, height: 768, when: at('2027-01-01', '20:00:00') });
-      await clickReceive();
-      const missed = await state();
-      assertLayout(missed, { width: 1024, height: 768, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      assert.ok(missed.message.right <= missed.photoArt.left + 0.4, '1024×768 的标题应该在鲸鱼画左侧');
-      await screenshot('desktop-1024-missed-night.png');
-      report.screenshots.push('desktop-1024-missed-night.png');
-      report.layoutSamples['desktop-1024-missed'] = missed;
-      return `左侧文字框 x=${missed.message.left}–${missed.message.right}，画框 x=${missed.photoArt.left}–${missed.photoArt.right}，字号 ${missed.messageFont}`;
-    });
-
-    // ---------- 七、页面一直开着，时间自己走过边界 ----------
-    console.log('\n自动切换（页面不刷新）');
-
-    await step('17:00:00 一到，等待页自动变成照片页', async () => {
-      const boundary = at('2027-01-01', '17:00:00');
-      await prepare({ width: 390, height: 844, mobile: true, when: boundary - 2200, dynamic: true });
+      await submit();
       let s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'cover', expectTheme: 'day' });
-      await clickReceive();
-      s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-waiting', expectTheme: 'day', expectText: waitingText });
-      const switched = await waitUntil(async () => (await state()).visible[0] === 'letter-photo', 3500, 40);
-      assert.ok(switched, '到了 17:00 没有自动换成照片页');
-      s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-photo', expectTheme: 'day', expectText: photoText });
-      assert.equal(s.activeElementId, 'photo-message', '自动切换后焦点应跟到新的文字上');
-      const now = await evaluate('Date.now()');
-      assert.ok(now >= boundary, '在 17:00 之前就切换了');
-      assert.ok(now - boundary < 900, `切换得太晚了：${now - boundary}ms`);
-      return `到点后 ${now - boundary}ms 内完成切换`;
+      assert.ok(s.texts.error && s.texts.error.includes('写'), '空白提交应出现提示：' + s.texts.error);
+      assert.equal(s.activeId, 'letter-text'); assert.equal(s.storedLetters.length, 0);
+      await setTextarea('字'.repeat(501)); await submit(); s = await state();
+      assert.ok(s.texts.error && s.texts.error.includes('500'), `超过 500 字应有提示：${s.texts.error}`);
+      assert.equal(s.storedLetters.length, 0);
+      await setTextarea('   \n  '); await submit(); s = await state();
+      assert.ok(s.texts.error, '只有空白也应有提示'); assert.equal(s.storedLetters.length, 0);
+      return s.texts.error || '有提示';
     });
-
-    await step('19:00:00 一到，晚霞照片页自动换成「错过」页', async () => {
-      const boundary = at('2027-01-01', '19:00:00');
-      await prepare({ width: 390, height: 844, mobile: true, when: boundary - 2000, dynamic: true });
+    await step('草稿刷新不丢；提交后变成“已封好”', async () => {
+      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '17:30:00') });
       await clickReceive();
+      await setTextarea(LETTER_ONE);
       let s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-photo', expectTheme: 'night', expectText: photoText });
-      const switched = await waitUntil(async () => (await state()).visible[0] === 'letter-missed', 3500, 40);
-      assert.ok(switched, '到了 19:00 没有自动换成「错过」页');
+      assert.equal(s.textarea, LETTER_ONE); assert.equal(s.texts.count, `${LETTER_ONE.length}/500`);
+      assert.ok(s.draft && s.draft.includes('别怕'), '草稿没有写进 localStorage');
+      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '17:30:00'), clearStorage: false });
+      await clickReceive(); s = await state();
+      assert.equal(s.textarea, LETTER_ONE, '刷新后草稿没有恢复'); assert.ok(s.hidden.writeForm === false && s.hidden.sent === true);
+      await submit(); s = await state();
+      assert.equal(s.texts.sentTitle, '信已经收好啦。'); assert.equal(s.texts.sentText, '下一个夜晚，鲸鱼会把它送到未来的你手里。');
+      assert.equal(s.texts.sentWhen, '2027年1月2日17:00以后'); assert.equal(s.activeId, 'write-sent-title');
+      assert.ok(s.hidden.writeForm && s.hidden.sent === false); assert.equal(s.draft, null, '提交后草稿应清掉');
+      assert.equal(s.storedLetters.length, 1); assert.equal(s.storedLetters[0].text, LETTER_ONE); assert.equal(s.storedLetters[0].openedAt, null);
+      assert.equal(s.storedLetters[0].deliverAt, at('2027-01-02', '17:00:00'));
+      report.flows.written = s.storedLetters[0];
+      await screenshot('flow-desktop-sent.png');
+      return '1月1日写，约定 1月2日 17:00 送达';
+    });
+    await step('第二天 17:30：自动出现“你的信到了”', async () => {
+      await prepare({ width: 1440, height: 900, when: at('2027-01-02', '17:30:00'), clearStorage: false });
+      await clickReceive(); let s = await state();
+      assertOnly(s, 'letter-dusk'); assert.ok(s.overlay, '到期未拆的信应自动出现送达层');
+      assert.ok(s.overlay.cardClass.includes('mail-card--arrival')); assert.equal(s.overlay.title, '你的信到了');
+      assert.ok(s.overlay.lead.includes('2027年1月1日')); assert.equal(s.activeId, 'mail-card'); assert.equal(s.activeSectionInert, true, '抽屉打开时后面应暂时不可操作');
+      assert.ok(s.boxes.modal_envelope, '信封插画没有出现');
+      assert.ok(s.hidden.writeForm === false && s.hidden.sent === true, '还没拆信时，今天的写信框应还在后面');
+      await screenshot('flow-desktop-arrival.png');
+      return s.overlay.lead;
+    });
+    await step('“先等等”收起；再点横幅，按 Esc 也能收起', async () => {
+      await click('[data-action="close-mail"]'); let s = await state();
+      assert.equal(s.overlay, null); assert.equal(s.activeId, 'dusk-title'); assert.ok(s.hidden.banner === false, '晚霞页应出现未拆信的横幅');
+      assert.equal(s.texts.banner, '晚霞捎来了一封信，等你拆开。');
+      await click('#dusk-unread-banner'); s = await state(); assert.ok(s.overlay && s.overlay.cardClass.includes('arrival'));
+      await pressKey('Escape'); s = await state(); assert.equal(s.overlay, null); assert.equal(s.activeId, 'dusk-title');
+      return '焦点都回到了晚霞标题';
+    });
+    await step('拆信：正文逐字一致、只算第一次拆开；拆完才能写今天的第二封', async () => {
+      await click('#dusk-unread-banner'); await click('#arrival-open-button'); let s = await state();
+      assert.ok(s.overlay && s.overlay.cardClass.includes('mail-card--reading'));
+      assert.equal(s.overlay.title, '给未来的自己'); assert.equal(s.overlay.paperText, LETTER_ONE, '拆开的信和写的内容不一样');
+      assert.ok((s.overlay.paperOpened || '').includes('第一次拆开')); assert.equal(s.overlay.readerCloseText, '收好'); assert.equal(s.activeId, 'mail-card');
+      assert.equal(s.storedLetters[0].openedAt !== null, true, '拆开后 openedAt 应记下时间');
+      assert.ok(s.boxes.modal_paper, '信纸没有出现');
+      report.flows.opened = s.storedLetters[0];
+      await screenshot('flow-desktop-reading.png');
+      await click('#reader-close'); s = await state();
+      assert.equal(s.overlay, null); assert.equal(s.activeId, 'dusk-title'); assert.ok(s.hidden.banner === true, '拆完后横幅应消失');
+      assert.equal(s.texts.archiveBtn, '以前的信·1'); assert.ok(s.hidden.archiveBtn === false);
+      await setTextarea(LETTER_TWO); await submit(); s = await state();
+      assert.equal(s.storedLetters.length, 2); assert.equal(s.texts.sentWhen, '2027年1月3日17:00以后');
+      assert.equal(s.texts.archiveBtn, '以前的信·1'); assert.ok(s.hidden.writeForm && s.hidden.sent === false);
+      return '拆开后可以继续写今天这一封';
+    });
+
+    // ========== 三、鲸鱼信箱：归档、重读、取消删除、确认删除 ==========
+    console.log('\n三、鲸鱼信箱：归档、重读、删除');
+    await step('1月2日 20:00：已拆的旧信进入“以前的信”，第二封明天才到', async () => {
+      await prepare({ width: 1440, height: 900, when: at('2027-01-02', '20:00:00'), clearStorage: false });
+      await clickReceive(); let s = await state();
+      assertOnly(s, 'letter-whale'); assert.equal(s.overlay, null, '没有已到期的未拆信时不应弹窗');
+      assert.equal(s.texts.status, '今晚的信，已经好好收下了。'); assert.ok(s.hidden.openBtn === true);
+      assert.equal(s.texts.whaleArchive, '以前的信·1'); assert.ok(s.hidden.whaleArchive === false);
+      await screenshot('flow-desktop-whale-archive.png');
+      await click('#whale-archive-button'); s = await state();
+      assert.ok(s.overlay && s.overlay.cardClass.includes('mail-card--archive'));
+      assert.equal(s.overlay.title, '以前的信'); assert.equal(s.overlay.archiveItems.length, 1);
+      assert.ok(s.overlay.archiveItems[0].excerpt.includes('别怕')); assert.equal(s.overlay.readerCloseText, null);
+      await screenshot('flow-desktop-archive.png');
+      return '归档列表 1 封';
+    });
+    await step('从归档重读：按钮文案不同，点它回到归档；再按 Esc 回归档', async () => {
+      await click('.archive__open'); let s = await state();
+      assert.ok(s.overlay && s.overlay.cardClass.includes('mail-card--reading')); assert.equal(s.overlay.paperText, LETTER_ONE);
+      assert.equal(s.overlay.readerCloseText, '放回以前的信');
+      await click('#reader-close'); s = await state();
+      assert.ok(s.overlay && s.overlay.cardClass.includes('mail-card--archive'));
+      await pressKey('Escape'); s = await state();
+      assert.equal(s.overlay, null); assert.equal(s.activeId, 'whale-status', '收起信箱后焦点应回到鲸鱼页的状态');
+      return '归档 → 重读 → 放回 → 收起';
+    });
+    await step('删除：先取消、再确认；删掉后旧按钮和数量一起消失', async () => {
+      await click('#whale-archive-button');
+      await evaluate('window.__confirmMessages = []; window.__confirmAnswer = false; window.confirm = (message) => { window.__confirmMessages.push(message); return window.__confirmAnswer; }; true');
+      await click('.archive__delete'); let s = await state();
+      assert.equal(s.storedLetters.length, 2, '点取消不应该删信'); assert.ok(s.overlay && s.overlay.cardClass.includes('archive')); assert.equal(s.overlay.archiveItems.length, 1);
+      await evaluate('window.__confirmAnswer = true; true');
+      await click('.archive__delete'); s = await state();
+      assert.equal(s.storedLetters.length, 1, '确认后应只剩 1 封'); assert.equal(s.storedLetters[0].text, LETTER_TWO, '删掉的应该是第一封');
+      assert.equal(s.overlay.archiveItems.length, 0); assert.equal(s.overlay.archiveLead, '还没有拆开过的信。第一封信送达以后，会收在这里。');
+      assert.ok(s.overlay.buttons.some((button) => button.action === 'close-mail'), '归档空了还应有“收起信箱”');
+      const messages = await evaluate('window.__confirmMessages');
+      assert.ok(messages.length === 2 && messages[0].includes('删除'), '删除前应询问一次');
+      await click('[data-action="close-mail"]'); s = await state();
+      assert.equal(s.overlay, null); assert.equal(s.activeId, 'whale-status');
+      assert.ok(s.hidden.whaleArchive === true, '没有已拆的信时不应显示归档按钮');
+      assert.equal(s.texts.status, '今晚还没有等到要拆的信。', '删光已拆的信后状态应回到没信可拆');
+      return messages[0];
+    });
+
+    // ========== 四、自动换页与配色 ==========
+    console.log('\n四、不刷新，到点自动换');
+    await step('16:59:59 等到 17:00：等待页自动变成晚霞写信页', async () => {
+      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '16:59:59.3'), dynamic: true });
+      await clickReceive(); let s = await state(); assertOnly(s, 'letter-waiting'); assert.equal(s.theme, 'day');
+      assert.ok(await waitUntil(async () => (await state()).visible[0] === 'letter-dusk', 2500), '到了 17:00 还没有换到晚霞页');
+      s = await state(); assert.equal(s.activeId, 'dusk-title'); assert.equal(s.theme, 'day', '17:00 还没到日落 17:00:19，所以仍是白天配色');
+      return `准时切到晚霞页，主题=${s.theme}`;
+    });
+    await step('17:00:19 日落：晚霞页配色从白天渐变到黑夜，但仍是写信页', async () => {
+      const sun = clock.getSunTimes(at('2027-01-01', '12:00:00'));
+      await prepare({ width: 1440, height: 900, when: sun.sunset - 650, dynamic: true });
+      await clickReceive(); let s = await state(); assertOnly(s, 'letter-dusk'); assert.equal(s.theme, 'day');
+      assert.ok(await waitUntil(async () => (await state()).theme === 'night', 2500), '到日落还没有换成夜配色');
+      s = await state(); assertOnly(s, 'letter-dusk'); assert.equal(s.themeColor, '#3a2a45');
+      return '晚霞页保持写信，只是从日配色换到夜配色';
+    });
+    await step('18:59:59 正拆着信，19:00 邮差换成鲸鱼：信不被关掉，背景换成鲸鱼页', async () => {
+      await prepare({ width: 1440, height: 900, when: at('2026-12-31', '17:30:00') });
+      await clickReceive(); await setTextarea('跨过 19:00 的信'); await submit();
+      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '18:59:59.2'), dynamic: true, clearStorage: false, reducedMotion: false });
+      await clickReceive(); let s = await state(); assert.ok(s.overlay && s.overlay.cardClass.includes('arrival'), '应该自动出现前一天的送达信封');
+      assertOnly(s, 'letter-dusk');
+      await click('#arrival-open-button'); s = await state(); assert.ok(s.overlay && s.overlay.cardClass.includes('reading'));
+      const paperBefore = s.overlay.paperText;
+      assert.ok(await waitUntil(async () => (await state()).visible[0] === 'letter-whale', 2800), '到了 19:00 背景没有换成鲸鱼页');
       s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      assert.equal(s.activeElementId, 'missed-message');
-      const now = await evaluate('Date.now()');
-      assert.ok(now >= boundary, '在 19:00 之前就切换了');
-      assert.ok(now - boundary < 900, `切换得太晚了：${now - boundary}ms`);
-      return `到点后 ${now - boundary}ms 内完成切换`;
+      assert.ok(s.overlay && s.overlay.cardClass.includes('reading'), '19:00 不应该把手里正读的信关掉');
+      assert.equal(s.overlay.paperText, paperBefore); assert.equal(s.activeId, 'mail-card', '背景换了以后焦点应留在信箱层');
+      assert.equal(s.activeSectionInert, true); await screenshot('flow-desktop-reading-over-whale.png');
+      await click('#reader-close'); s = await state();
+      assert.equal(s.overlay, null); assertOnly(s, 'letter-whale'); assert.equal(s.activeId, 'whale-status');
+      assert.equal(s.texts.status, '今晚的信，已经好好收下了。'); assert.equal(s.texts.whaleArchive, '以前的信·1');
+      return '信没被打断；收好后落在鲸鱼信箱';
+    });
+    await step('22:59:59 还在读信，23:00 一到自动收起，进入夜路；再返回封面', async () => {
+      await prepare({
+        width: 1440, height: 900, clearStorage: false, dynamic: true, when: at('2027-01-01', '22:59:59.2'),
+        seedLetters: [{
+          id: 'seed-night-test', createdAt: at('2026-12-31', '17:30:00'), dayKey: '2026-12-31', text: '夜里也要好好休息。',
+          deliverAt: at('2027-01-01', '17:00:00'), openedAt: null
+        }]
+      }).catch(async () => { throw new Error('准备种子信失败'); });
+      await clickReceive(); let s = await state(); assert.ok(s.overlay && s.overlay.cardClass.includes('arrival'));
+      await click('#arrival-open-button'); s = await state(); assert.ok(s.overlay && s.overlay.cardClass.includes('reading'));
+      assert.ok(await waitUntil(async () => (await state()).visible[0] === 'letter-night', 2800), '到了 23:00 没有进入夜路页');
+      s = await state(); assert.equal(s.overlay, null, '23:00 后不能再读信，抽屉应自动收起'); assert.equal(s.activeId, 'night-message');
+      assert.equal(s.activeSectionInert, false); assert.equal(s.texts.nightMessage, NIGHT_TEXT);
+      await clickBack(); s = await state(); assertOnly(s, 'cover'); assert.equal(s.activeId, 'receive-button');
+      return '送到 23:00 就安静收起了信，夜里只剩大肥鱼赶路';
     });
 
-    await step('23:00:00 一到，「错过」页自动变回等待页', async () => {
-      const boundary = at('2027-01-01', '23:00:00');
-      await prepare({ width: 390, height: 844, mobile: true, when: boundary - 2000, dynamic: true });
-      await clickReceive();
-      let s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-missed', expectTheme: 'night', expectText: missedText });
-      const switched = await waitUntil(async () => (await state()).visible[0] === 'letter-waiting', 3500, 40);
-      assert.ok(switched, '到了 23:00 没有自动换回等待页');
-      s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'letter-waiting', expectTheme: 'night', expectText: waitingText });
-      assert.equal(s.activeElementId, 'waiting-message');
-      const now = await evaluate('Date.now()');
-      assert.ok(now >= boundary, '在 23:00 之前就切回等待页了');
-      assert.ok(now - boundary < 900, `切换得太晚了：${now - boundary}ms`);
-      return `到点后 ${now - boundary}ms 内完成切换`;
+    // 允许 prepare 临时塞种子信（给上面的夜里自动收起测试用）
+    console.log('\n五、动画、键盘焦点、资源和错误');
+    await step('不减少动态效果时动画能结束；Esc/Tab 在抽屉里转圈', async () => {
+      await prepare({ width: 390, height: 844, mobile: true, when: at('2027-01-01', '17:30:00'), reducedMotion: false });
+      await clickReceive(); let s = await state();
+      const fadeEnded = await waitUntil(async () => Number(await evaluate(`getComputedStyle(document.querySelector('.dusk__card')).opacity`)) > 0.95, 2500);
+      assert.ok(fadeEnded, '晚霞卡片动画结束后应完全显示');
+      await pressKey('Escape'); s = await state(); assert.equal(s.overlay, null);
+      // 先造一封到期未拆的种子信，再检查焦点循环
+      await prepare({
+        width: 390, height: 844, mobile: true, when: at('2027-01-02', '17:30:00'), clearStorage: false, seedLetters: [{
+          id: 'seed-kb', createdAt: at('2027-01-01', '17:30:00'), dayKey: '2027-01-01', text: '键盘焦点也要好好的。', deliverAt: at('2027-01-02', '17:00:00'), openedAt: null
+        }]
+      });
+      await clickReceive(); s = await state(); assert.ok(s.overlay && s.overlay.cardClass.includes('arrival'));
+      await pressKey('Tab'); let active = await evaluate('document.activeElement && (document.activeElement.id || document.activeElement.dataset.action || document.activeElement.tagName)');
+      assert.equal(active, 'arrival-open-button', '从对话框按 Tab 应进入第一个按钮');
+      await pressKey('Tab'); active = await evaluate('document.activeElement && (document.activeElement.id || document.activeElement.dataset.action || document.activeElement.tagName)');
+      assert.equal(active, 'close-mail', '再按 Tab 应该到“先等等”');
+      await pressKey('Tab'); active = await evaluate('document.activeElement && (document.activeElement.id || document.activeElement.dataset.action || document.activeElement.tagName)');
+      assert.equal(active, 'arrival-open-button', '在最后一个按钮按 Tab 应绕回第一个');
+      return '动画正常结束，Tab 只在两个按钮间循环';
     });
-
-    await step('日落那一刻，封面自动从白天版换成黑夜版', async () => {
-      const times = clock.getSunTimes(at('2027-01-01', '12:00:00'));
-      await prepare({ width: 390, height: 844, mobile: true, when: times.sunset - 2800, dynamic: true });
-      let s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'cover', expectTheme: 'day' });
-      const switched = await waitUntil(async () => (await state()).theme === 'night', 4200, 40);
-      assert.ok(switched, '到了日落没有换成黑夜版');
-      s = await state();
-      assertLayout(s, { width: 390, height: 844, expectVisible: 'cover', expectTheme: 'night' });
-      const now = await evaluate('Date.now()');
-      assert.ok(now >= times.sunset, '在日落之前就换成黑夜版了');
-      assert.ok(now - times.sunset < 900, `主题切换得太晚了：${now - times.sunset}ms`);
-      return `日落 ${new Date(times.sunset).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}，到点后 ${now - times.sunset}ms 内换色`;
+    await step('手机 390×844：长信能读到底，归档列表放得下', async () => {
+      const longLetter = '写给以后的自己：\n' + '今天有一点累，但我还是想把晚霞和鲸鱼都记下来。慢慢来，也是在向前走。'.repeat(9) + '\nhttp://example.com/' + 'a'.repeat(60);
+      assert.ok(longLetter.length <= 500, '测试用的长信不能超过 500 字');
+      await prepare({
+        width: 390, height: 844, mobile: true, when: at('2027-01-05', '17:30:00'),
+        seedLetters: [
+          { id: 'seed-mobile-long', createdAt: at('2027-01-04', '17:30:00'), dayKey: '2027-01-04', text: longLetter, deliverAt: at('2027-01-05', '17:00:00'), openedAt: null },
+          { id: 'seed-mobile-old', createdAt: at('2027-01-03', '17:30:00'), dayKey: '2027-01-03', text: '更早的一封旧信，已经在以前的信箱里了。', deliverAt: at('2027-01-04', '17:00:00'), openedAt: at('2027-01-04', '20:00:00') }
+        ]
+      });
+      await clickReceive(); let s = await state();
+      assert.ok(s.overlay && s.overlay.cardClass.includes('arrival')); assert.equal(s.overlay.title, '你的信到了');
+      inside(s.boxes.modal_card, s, '手机送达信封'); inside(s.boxes.modal_envelope, s, '手机信封插画');
+      inside(s.boxes.modal_title, s, '手机送达标题'); inside(s.boxes.modal_lead, s, '手机送达说明');
+      await screenshot('flow-mobile-arrival.png');
+      await click('#arrival-open-button'); s = await state();
+      assert.ok(s.overlay && s.overlay.cardClass.includes('reading')); assert.equal(s.overlay.paperText, longLetter);
+      assert.ok(s.boxes.modal_card.top >= -0.6, '手机拆信卡片顶部不能出界');
+      assert.ok(s.boxes.modal_card.left >= -0.6 && s.boxes.modal_card.right <= s.width + 0.6, '手机拆信卡片左右不能出界');
+      assert.ok(s.boxes.modal_paper.left >= -0.6 && s.boxes.modal_paper.right <= s.width + 0.6, '手机信纸左右不能出界');
+      const readMetrics = await evaluate(`(() => { const layer = document.getElementById('mail-layer'); return { scrollHeight: layer.scrollHeight, clientHeight: layer.clientHeight, scrollWidth: layer.scrollWidth, clientWidth: layer.clientWidth }; })()`);
+      assert.ok(readMetrics.scrollWidth <= readMetrics.clientWidth + 1, '长信出现了横向滚动：' + JSON.stringify(readMetrics));
+      assert.ok(readMetrics.scrollHeight > readMetrics.clientHeight + 20, '长信应该能在信箱层里向下滚动，而不是被截断');
+      await screenshot('flow-mobile-reading-top.png');
+      await evaluate(`(() => { const layer = document.getElementById('mail-layer'); layer.scrollTop = layer.scrollHeight; return true; })()`);
+      await sleep(120);
+      const closeReachable = await evaluate(`(() => { const r = document.getElementById('reader-close').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 0.6; })()`);
+      assert.ok(closeReachable, '滚到底后“收好”按钮应看得见');
+      await screenshot('flow-mobile-reading-bottom.png');
+      await click('#reader-close'); s = await state();
+      assert.equal(s.overlay, null); assert.equal(s.activeId, 'dusk-title');
+      assert.equal(s.texts.archiveBtn, '以前的信·2'); assert.ok(s.storedLetters.find((item) => item.id === 'seed-mobile-long').openedAt !== null);
+      await click('#dusk-archive-button'); s = await state();
+      assert.ok(s.overlay && s.overlay.cardClass.includes('archive')); assert.equal(s.overlay.archiveItems.length, 2);
+      inside(s.boxes.modal_card, s, '手机归档卡片'); inside(s.boxes.modal_title, s, '手机归档标题');
+      const archiveMetrics = await evaluate(`(() => { const card = document.getElementById('mail-card'); return { scrollWidth: card.scrollWidth, clientWidth: card.clientWidth }; })()`);
+      assert.ok(archiveMetrics.scrollWidth <= archiveMetrics.clientWidth + 1, '归档列表出现了横向滚动');
+      await screenshot('flow-mobile-archive.png');
+      await pressKey('Escape'); s = await state();
+      assert.equal(s.overlay, null); assert.equal(s.activeId, 'dusk-title');
+      return `长信 ${longLetter.length} 字能滚动读到底；归档 2 封`;
     });
-
-    // ---------- 八、正常动画（不开启“减少动态效果”） ----------
-    console.log('\n动画与收尾');
-
-    await step('不减少动态效果时，进场动画能正常结束', async () => {
-      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '23:30:00'), reducedMotion: false });
-      await clickReceive();
-      await sleep(2300);
-      const outcome = await evaluate(`(() => {
-        const section = document.getElementById('letter-waiting');
-        const message = document.getElementById('waiting-message');
-        const back = section.querySelector('.back-button');
-        return {
-          hidden: section.hidden,
-          sectionOpacity: getComputedStyle(section).opacity,
-          messageOpacity: getComputedStyle(message).opacity,
-          backOpacity: getComputedStyle(back).opacity,
-          backTransform: getComputedStyle(back).transform,
-          messageAnimation: getComputedStyle(message).animationName
-        };
-      })()`);
-      assert.equal(outcome.hidden, false);
-      assert.equal(outcome.sectionOpacity, '1');
-      assert.equal(outcome.messageOpacity, '1');
-      assert.equal(outcome.backOpacity, '1');
-      assert.equal(outcome.backTransform, 'none', '返回按钮的动画结束后不应残留位移');
-      return JSON.stringify(outcome);
+    await step('全程没有脚本报错、失败请求或外部资源', async () => {
+      assert.deepEqual(pageErrors, [], '脚本报错：\n' + pageErrors.join('\n'));
+      assert.deepEqual(networkFailures, [], '失败的网络请求：\n' + networkFailures.join('\n'));
+      const external = [...networkUrls].filter((url) => !url.startsWith(baseUrl) && !url.startsWith('data:'));
+      assert.deepEqual(external, [], '出现了外部资源：' + external.join(', '));
+      for (const wanted of ['css/letters.css', 'js/letter-store.js', 'assets/wallpaper-night.jpg', 'assets/wallpaper-whale.jpg']) {
+        assert.ok([...networkUrls].some((url) => url.includes(wanted)), `没有加载到 ${wanted}`);
+      }
+      return `${networkUrls.size} 个请求都来自本站`;
     });
-
-    await step('「错过」页的鲸鱼进场动画能正常结束', async () => {
-      await prepare({ width: 1440, height: 900, when: at('2027-01-01', '20:00:00'), reducedMotion: false });
-      await clickReceive();
-      await sleep(2300);
-      const outcome = await evaluate(`(() => {
-        const section = document.getElementById('letter-missed');
-        const photo = section.querySelector('.letter__photo');
-        const message = document.getElementById('missed-message');
-        return {
-          hidden: section.hidden,
-          photoOpacity: getComputedStyle(photo).opacity,
-          photoTransform: getComputedStyle(photo).transform,
-          messageOpacity: getComputedStyle(message).opacity,
-          animation: getComputedStyle(photo).animationName
-        };
-      })()`);
-      assert.equal(outcome.hidden, false);
-      assert.equal(outcome.photoOpacity, '1');
-      assert.equal(outcome.photoTransform, 'none', '鲸鱼壁纸的进场动画结束后不应残留缩放');
-      assert.equal(outcome.messageOpacity, '1');
-      return JSON.stringify(outcome);
-    });
-
-    await step('没有脚本报错、没有失败的请求、没有外部资源', async () => {
-      assert.deepEqual(pageErrorEvents, [], '页面有脚本错误');
-      assert.deepEqual(networkFailures, [], '有失败的资源请求');
-      const external = Array.from(networkUrls).filter((url) => !url.startsWith(baseUrl));
-      assert.deepEqual(external, [], '引用了外部资源');
-      assert.ok(Array.from(networkUrls).includes(baseUrl + 'assets/wallpaper.jpg'), '没有加载照片');
-      assert.ok(Array.from(networkUrls).includes(baseUrl + 'assets/wallpaper-whale.jpg'), '没有加载鲸鱼壁纸');
-      assert.ok(Array.from(networkUrls).includes(baseUrl + 'css/style.css'), '没有加载样式');
-      assert.ok(Array.from(networkUrls).includes(baseUrl + 'js/letter-clock.js'), '没有加载时间规则');
-      assert.ok(Array.from(networkUrls).includes(baseUrl + 'js/app.js'), '没有加载交互脚本');
-      return `${networkUrls.size} 个资源都来自本站`;
-    });
-  } finally {
-    report.finishedAt = new Date().toISOString();
-    report.cases = results;
-    report.pageErrors = pageErrorEvents;
-    report.networkFailures = networkFailures;
-    report.networkUrls = Array.from(networkUrls);
+    console.log(`\n全部通过：${results.length} 项。截图 ${report.screenshots.length} 张在：${outDir}`);
+    report.finishedAt = new Date().toISOString(); report.ok = true; report.passed = results.length;
     await writeFile(path.join(outDir, 'ui-report.json'), JSON.stringify(report, null, 2));
+  } catch (error) {
+    report.finishedAt = new Date().toISOString(); report.ok = false; report.error = error.message;
+    try { await writeFile(path.join(outDir, 'ui-report.json'), JSON.stringify(report, null, 2)); } catch (writeError) { /* 忽略 */ }
+    process.exitCode = 1;
+  } finally {
     await cleanup();
   }
-
-  console.log(`\n全部通过：${results.length} 项。截图 ${report.screenshots.length} 张在：${outDir}`);
 }
 
-try {
-  await main();
-} catch (error) {
-  await cleanup();
-  process.exitCode = 1;
-}
+main().catch((error) => { console.error(error); process.exitCode = 1; });

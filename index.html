@@ -6,9 +6,10 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#121730" id="theme-color">
   <title>以此晓星的信</title>
-  <meta name="description" content="一封每天北京时间 17:00 到 23:00 与你相见的信：傍晚是祝福，入夜是错过；其余时间，希望能在合适的时间与你遇见。">
+  <meta name="description" content="傍晚在晚霞里写一封给未来的自己，夜晚由大肥鱼送来。星河是鲸鱼的海，灯塔是夜晚的信箱。">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/letters.css">
   <!-- 先套用上次的主题，免得页面打开时闪一下错误的颜色。真正的判断在 JS 里。 -->
   <script>
     (function () {
@@ -22,7 +23,7 @@
   </script>
 </head>
 <body>
-  <!-- 背景画：白天是晨光、淡云和远山；夜晚是星星、月亮和山影。 -->
+  <!-- 封面背景画：白天是晨光、淡云和远山；夜晚是星星、月亮和山影。 -->
   <div class="sky" aria-hidden="true">
     <div class="sky__night"></div>
     <div class="sky__daylight"></div>
@@ -49,13 +50,52 @@
       </div>
     </section>
 
-    <!-- 二、北京时间 17:00–19:00 的信：晚霞、湖水和一句话。 -->
-    <section class="letter letter--photo" id="letter-photo" aria-labelledby="photo-message" hidden>
+    <!-- 二、北京时间 17:00–19:00：在原来的晚霞照片上，写一封给未来的自己的信。 -->
+    <section class="letter letter--photo letter--dusk" id="letter-dusk" aria-labelledby="dusk-title" hidden>
       <img class="letter__photo" src="assets/wallpaper.jpg" width="1280" height="1706"
            alt="粉紫色的晚霞铺在湖面上，远处是安静的山，几只小船停在发着光的湖水里"
            decoding="async" draggable="false">
-      <div class="letter__shade" aria-hidden="true"></div>
-      <p class="letter__message letter__message--photo" id="photo-message" tabindex="-1">祝2027年的你一路走好</p>
+      <div class="letter__shade letter__shade--dusk" aria-hidden="true"></div>
+
+      <div class="dusk__inner">
+        <header class="dusk__intro">
+          <p class="dusk__kicker">晚霞正好 · 写给未来的自己</p>
+          <h2 class="dusk__title" id="dusk-title" tabindex="-1">晚霞正好，<br>写一封给未来的自己吧。</h2>
+          <p class="dusk__lead">明天 17:00 以后，大肥鱼会把它送到未来的你手里。</p>
+        </header>
+
+        <div class="dusk__card">
+          <button type="button" class="unread-banner" id="dusk-unread-banner" data-action="arrival" hidden>
+            <span class="unread-banner__seal" aria-hidden="true">信</span>
+            <span class="unread-banner__text" id="dusk-unread-text">晚霞捎来了一封信，等你拆开。</span>
+            <span class="unread-banner__arrow" aria-hidden="true">→</span>
+          </button>
+
+          <form class="write-form" id="write-form" novalidate>
+            <label class="sr-only" for="letter-text">想对未来的自己说的话</label>
+            <textarea class="write-form__input" id="letter-text" name="letter" rows="5" maxlength="500"
+                      placeholder="想对未来的自己说些什么？" autocomplete="off" spellcheck="false"
+                      aria-describedby="write-hint char-count write-error"></textarea>
+            <div class="write-form__meta">
+              <span id="write-hint">只保存在这个浏览器里，别人看不到。</span>
+              <span id="char-count" aria-live="off">0 / 500</span>
+            </div>
+            <p class="write-form__error" id="write-error" role="alert" hidden></p>
+            <button type="submit" class="mail-button mail-button--primary write-form__submit">交给大肥鱼</button>
+          </form>
+
+          <div class="write-sent" id="write-sent" hidden>
+            <span class="write-sent__seal" aria-hidden="true">已封好</span>
+            <h3 class="write-sent__title" id="write-sent-title" tabindex="-1">信已经收好啦。</h3>
+            <p class="write-sent__text">下一个夜晚，鲸鱼会把它送到未来的你手里。</p>
+            <p class="write-sent__when">送达时间：<span id="sent-when"></span></p>
+            <p class="write-sent__warning" id="write-save-warning" role="alert" hidden>浏览器没允许保存，刷新页面后这封信可能会丢。</p>
+          </div>
+
+          <button type="button" class="text-button dusk__archive" id="dusk-archive-button" data-action="archive" hidden>以前的信 · 0</button>
+        </div>
+      </div>
+
       <button type="button" class="back-button back-button--photo" data-back aria-label="返回封面">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -66,13 +106,25 @@
       </button>
     </section>
 
-    <!-- 三、北京时间 19:00–23:00 的「错过」页：完整的星河鲸鱼画，配一句话。 -->
-    <section class="letter letter--missed" id="letter-missed" aria-labelledby="missed-message" hidden>
+    <!-- 三、北京时间 19:00–23:00：鲸鱼、灯塔和夜晚的信箱。 -->
+    <section class="letter letter--missed letter--whale" id="letter-whale" aria-labelledby="whale-tagline" hidden>
       <img class="letter__photo" src="assets/wallpaper-whale.jpg" width="500" height="656"
            alt="深蓝星空与银河下，一头鲸鱼游过发光的星海，远处海面立着一座灯塔，月光落在水面上"
            decoding="async" draggable="false">
       <div class="letter__shade" aria-hidden="true"></div>
-      <p class="letter__message letter__message--missed" id="missed-message" tabindex="-1"><span class="missed__line">你错过了</span><span class="missed__line">大肥鱼的信</span></p>
+
+      <p class="whale__tagline" id="whale-tagline" tabindex="-1"><span>星河是鲸鱼的海，</span><span>灯塔是夜晚的信箱。</span></p>
+
+      <div class="whale__mailbox">
+        <p class="whale__kicker">夜晚 · 大肥鱼送信时间</p>
+        <h2 class="whale__status" id="whale-status" tabindex="-1">今晚还没有等到要拆的信。</h2>
+        <p class="whale__desc" id="whale-desc">晚霞时写下的信，会在第二天 17:00 以后，由大&#8288;肥&#8288;鱼送来。</p>
+        <div class="whale__actions">
+          <button type="button" class="mail-button mail-button--primary" id="whale-open-button" data-action="open-unread" hidden>拆开这封信</button>
+          <button type="button" class="mail-button mail-button--quiet" id="whale-archive-button" data-action="archive" hidden>以前的信 · 0</button>
+        </div>
+      </div>
+
       <button type="button" class="back-button back-button--missed" data-back aria-label="返回封面">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -83,11 +135,34 @@
       </button>
     </section>
 
-    <!-- 四、其余时间的信：换一个时间来见。 -->
+    <!-- 四、北京时间 23:00–第二天日出：大肥鱼背着信，走在夜里。 -->
+    <section class="letter letter--night" id="letter-night" aria-labelledby="night-message" hidden>
+      <img class="letter__photo night__photo" src="assets/wallpaper-night.jpg" width="1000" height="1312"
+           alt="靛蓝星空下，一头鲸鱼向着月牙游去，一串发光的信封沿着鲸尾飘向远处的灯塔"
+           decoding="async" draggable="false">
+      <div class="night__shade" aria-hidden="true"></div>
+
+      <div class="night__content">
+        <p class="night__kicker" aria-hidden="true">夜路 · 大肥鱼正在赶路</p>
+        <p class="night__message" id="night-message" tabindex="-1"><span class="night__line">剩下的夜路，</span><span class="night__line">大肥鱼在帮你走。</span></p>
+        <p class="night__small" aria-hidden="true">信正在送，你可以去休息了。</p>
+      </div>
+
+      <button type="button" class="back-button back-button--night" data-back aria-label="返回封面">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M19 12H5"></path>
+          <path d="m11 6-6 6 6 6"></path>
+        </svg>
+        <span>返回封面</span>
+      </button>
+    </section>
+
+    <!-- 五、日出以后到 17:00：两句话合成一段，安静地等晚霞。 -->
     <section class="letter letter--waiting" id="letter-waiting" aria-labelledby="waiting-message" hidden>
       <div class="waiting__center">
         <span class="waiting__ornament" aria-hidden="true"></span>
-        <p class="letter__message letter__message--waiting" id="waiting-message" tabindex="-1">希望能在合适的时间与你遇见，请以后再来吧</p>
+        <p class="letter__message letter__message--waiting" id="waiting-message" tabindex="-1"><span class="waiting__line">希望能在合适的时间与你相遇，</span><span class="waiting__line">请以后再来吧。</span><span class="waiting__line">祝2027年的你一路走好。</span></p>
         <span class="waiting__ornament waiting__ornament--low" aria-hidden="true"></span>
       </div>
       <button type="button" class="back-button back-button--waiting" data-back aria-label="返回封面">
@@ -101,6 +176,14 @@
     </section>
   </main>
 
+  <!-- 拆信和翻看旧信时，从当前页面上浮起来的一层“信箱”。内容由 app.js 按状态填进来。 -->
+  <div class="mail-layer" id="mail-layer" hidden>
+    <div class="mail-layer__backdrop" aria-hidden="true"></div>
+    <section class="mail-card" id="mail-card" role="dialog" aria-modal="true" aria-labelledby="mail-title" tabindex="-1">
+      <div id="mail-content"></div>
+    </section>
+  </div>
+
   <noscript>
     <div class="noscript">
       <p>这封信需要浏览器的 JavaScript 才能按时间打开。请换一个浏览器，或在浏览器设置里允许 JavaScript 后刷新页面。</p>
@@ -108,6 +191,7 @@
   </noscript>
 
   <script src="js/letter-clock.js"></script>
+  <script src="js/letter-store.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

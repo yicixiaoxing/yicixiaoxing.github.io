@@ -2,8 +2,9 @@
  * 以此晓星的信 · 时间规则
  *
  * 这个文件只做两件事：
- *   1. 判断此刻该显示哪一封：17:00–19:00 是晚霞那封，19:00–23:00 是「错过」那封，
- *      其余时间等待。一律按北京时间，精确到毫秒，每一段都是「算开头、不算结尾」。
+ *   1. 判断此刻该进入哪一段：17:00–19:00 晚霞写信，19:00–23:00 鲸鱼送信，
+ *      23:00–第二天日出 大肥鱼赶夜路，日出–17:00 等待。一律按北京时间，精确到毫秒，
+ *      每一段都是「算开头、不算结尾」。
  *   2. 按北京的日出、日落时间，判断此刻用白天版还是晚上版。
  *
  * 日出日落的算法改写自 SunCalc（Vladimir Agafonkin，BSD-2-Clause），
@@ -22,10 +23,10 @@
   var HOUR = 60 * 60 * 1000;
   var DAY = 24 * HOUR;
   var BEIJING_OFFSET = 8 * HOUR;
-  var LETTER_START = 17 * HOUR;
-  var LETTER_END = 19 * HOUR;
-  var MISSED_START = 19 * HOUR;
-  var MISSED_END = 23 * HOUR;
+  var DUSK_START = 17 * HOUR;
+  var DUSK_END = 19 * HOUR;
+  var WHALE_START = 19 * HOUR;
+  var WHALE_END = 23 * HOUR;
 
   // 北京的经纬度（天安门附近）。不管访问者在哪个时区，规则都以北京为准。
   var BEIJING = { lat: 39.9042, lng: 116.4074 };
@@ -51,16 +52,39 @@
     return p.hour * HOUR + p.minute * 60000 + p.second * 1000 + p.millisecond;
   }
 
+  // 北京时间当天 0 点的时间戳。
+  function startOfBeijingDay(timestamp) {
+    return Math.floor((timestamp + BEIJING_OFFSET) / DAY) * DAY - BEIJING_OFFSET;
+  }
+
+  // 给每封信记“北京哪一天写的”，例如 2027-01-01。
+  function getDayKey(timestamp) {
+    var p = beijingParts(timestamp);
+    var month = p.month < 10 ? '0' + p.month : String(p.month);
+    var day = p.day < 10 ? '0' + p.day : String(p.day);
+    return p.year + '-' + month + '-' + day;
+  }
+
+  // 今天 17–19 点写的信，到第二天 17:00 才送到（也给测试和页面倒计时用）。
+  function nextDeliveryTime(timestamp) {
+    return startOfBeijingDay(timestamp) + DAY + DUSK_START;
+  }
+
   // 17:00:00.000 ≤ 现在 < 19:00:00.000
-  function isLetterWindow(timestamp) {
+  function isWritingWindow(timestamp) {
     var t = msIntoBeijingDay(timestamp);
-    return t >= LETTER_START && t < LETTER_END;
+    return t >= DUSK_START && t < DUSK_END;
   }
 
   // 19:00:00.000 ≤ 现在 < 23:00:00.000
-  function isMissedWindow(timestamp) {
+  function isWhaleWindow(timestamp) {
     var t = msIntoBeijingDay(timestamp);
-    return t >= MISSED_START && t < MISSED_END;
+    return t >= WHALE_START && t < WHALE_END;
+  }
+
+  // 只有这两段能看信；其余时间信件即使已经“到期”，也要等到下一个窗口。
+  function isReadingWindow(timestamp) {
+    return isWritingWindow(timestamp) || isWhaleWindow(timestamp);
   }
 
   // ---------- 日出日落（改写自 SunCalc） ----------
@@ -159,26 +183,34 @@
     return timestamp >= times.sunrise && timestamp < times.sunset ? 'day' : 'night';
   }
 
-  function getSnapshot(timestamp) {
-    var mode = 'waiting';
-    if (isLetterWindow(timestamp)) {
-      mode = 'photo';
-    } else if (isMissedWindow(timestamp)) {
-      mode = 'missed';
+  function getMode(timestamp) {
+    var t = msIntoBeijingDay(timestamp);
+    if (t >= DUSK_START && t < DUSK_END) {
+      return 'dusk';
     }
-    return {
-      theme: getTheme(timestamp),
-      mode: mode
-    };
+    if (t >= WHALE_START && t < WHALE_END) {
+      return 'whale';
+    }
+    // 不能直接用 theme 判断：北京冬天有些日子不到 17:00 就日落了。
+    // 夜路严格从 23:00 开始，一直走到第二天日出那一刻。
+    var sunrise = getSunTimes(timestamp).sunrise;
+    if (t >= WHALE_END || (isFinite(sunrise) && timestamp < sunrise)) {
+      return 'night';
+    }
+    return 'waiting';
+  }
+
+  function getSnapshot(timestamp) {
+    return { theme: getTheme(timestamp), mode: getMode(timestamp) };
   }
 
   // 距离下一次「该换样子」的时刻还有多少毫秒（日出、日落、17:00、19:00、23:00）。
   function msUntilNextChange(timestamp) {
-    var startOfToday = Math.floor((timestamp + BEIJING_OFFSET) / DAY) * DAY - BEIJING_OFFSET;
+    var startOfToday = startOfBeijingDay(timestamp);
     var candidates = [];
 
     [startOfToday, startOfToday + DAY].forEach(function (dayStart) {
-      candidates.push(dayStart + LETTER_START, dayStart + LETTER_END, dayStart + MISSED_END);
+      candidates.push(dayStart + DUSK_START, dayStart + DUSK_END, dayStart + WHALE_END);
       var times = getSunTimes(dayStart + 12 * HOUR);
       candidates.push(times.sunrise, times.sunset);
     });
@@ -195,10 +227,14 @@
   return {
     BEIJING: BEIJING,
     beijingParts: beijingParts,
-    isLetterWindow: isLetterWindow,
-    isMissedWindow: isMissedWindow,
+    isWritingWindow: isWritingWindow,
+    isWhaleWindow: isWhaleWindow,
+    isReadingWindow: isReadingWindow,
+    getDayKey: getDayKey,
+    nextDeliveryTime: nextDeliveryTime,
     getSunTimes: getSunTimes,
     getTheme: getTheme,
+    getMode: getMode,
     getSnapshot: getSnapshot,
     msUntilNextChange: msUntilNextChange
   };
