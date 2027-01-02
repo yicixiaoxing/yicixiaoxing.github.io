@@ -12,7 +12,8 @@
   var clock = window.LetterClock;
   var fClock = window.FishingClock;
   var core = window.FishingCore;
-  if (!clock || !fClock || !core) return;
+  var whispers = window.FishingWhispers;
+  if (!clock || !fClock || !core || !whispers) return;
 
   var CAST_TIME = 640;
   var HOOK_TIME = 640;
@@ -40,6 +41,7 @@
     pending: null,
     target: null,
     drawer: null,
+    whisper: null,
     lastCatch: null,
     timers: { cast: 0, bite: 0, escape: 0, reset: 0, tip: 0, boundary: 0 }
   };
@@ -264,7 +266,8 @@
     safeText(dom.progress, counts + ' / ' + total);
     safeText(byId('fishing-tab-atlas-count'), counts + ' / ' + total);
     safeText(byId('fishing-tab-basket-count'), String(caught));
-    dom.atlasButton.setAttribute('aria-label', '打开图鉴与鱼篓，已经遇见 ' + counts + ' 种鱼');
+    safeText(byId('fishing-tab-whispers-count'), core.whisperCount(game.basket) + ' / ' + core.RARE_WHISPER_IDS.length);
+    dom.atlasButton.setAttribute('aria-label', '打开图鉴、鱼篓和小鱼带来的话，已经遇见 ' + counts + ' 种鱼');
   }
 
   function reloadBasket() {
@@ -458,12 +461,21 @@
     var caught = game.pending;
     var species = core.getFish(caught.speciesId);
     var result = core.recordCatch(game.basket, caught);
+    var echo = whispers.getWhisper(species.id);
+    var whisperFirst = false;
     if (result.ok) {
       game.basket = result.state;
+      if (echo) {
+        var heard = core.recordWhisper(game.basket, species.id, caught.caughtAt);
+        if (heard.ok) {
+          game.basket = heard.state;
+          whisperFirst = heard.isFirst;
+        }
+      }
       core.saveState(game.storage, game.basket);
     }
     renderProgress();
-    game.lastCatch = { catch: caught, species: species, isNew: result.isNew };
+    game.lastCatch = { catch: caught, species: species, isNew: result.isNew, whisper: echo, whisperFirst: whisperFirst };
     game.pending = null;
     game.target = null;
     dom.bobber.classList.remove('is-visible', 'is-reeling', 'is-flying');
@@ -480,6 +492,7 @@
     var rarity = core.RARITY[species.rarity];
     var period = core.PERIODS[species.period];
     var catchItem = last.catch;
+    var hasEcho = last.whisper && core.hasWhisper(game.basket, species.id);
     dom.resultContent.innerHTML =
       '<div class="fishing-result__top">' +
         '<p class="fishing-result__kicker">' + period.name + '的水色里 · 遇见一位新朋友'.replace('新朋友', last.isNew ? '新朋友' : '老朋友') + '</p>' +
@@ -492,12 +505,17 @@
       '<h2 class="fishing-result__title" id="fishing-result-title" tabindex="-1">' + species.name + '</h2>' +
       '<p class="fishing-result__measure">体长 ' + catchItem.sizeCm.toFixed(1) + ' 厘米 <span aria-hidden="true">·</span> 体重 ' + catchItem.weightG + ' 克</p>' +
       '<p class="fishing-result__flavor">“' + species.flavor + '”</p>' +
+      (hasEcho ? '<button type="button" class="fishing-result__replay" id="fishing-result-whisper" data-whisper-id="' + species.id + '"><span aria-hidden="true">✦</span>' + last.whisper.replayLabel + '</button>' : '') +
       '<div class="fishing-result__actions">' +
         '<button type="button" class="fishing-result__keep" id="fishing-result-close">收进鱼篓</button>' +
         '<button type="button" class="fishing-result__again" id="fishing-result-again">再抛一竿</button>' +
       '</div>';
     dom.result.hidden = false;
     game.phase = 'result';
+    if (last.whisperFirst) {
+      openWhisper(species.id, { stage: 'hello', from: 'result' });
+      return;
+    }
     var focusTarget = byId('fishing-result-close');
     if (focusTarget) focusTarget.focus({ preventScroll: true });
   }
@@ -590,19 +608,158 @@
     return out;
   }
 
+  // ---------- 小鱼带来的话：五位小信使的礼物 ----------
+
+  function whispersHtml() {
+    var heardCount = core.whisperCount(game.basket);
+    var total = core.RARE_WHISPER_IDS.length;
+    var out = '<div class="whisper-shelf">' +
+      '<p class="whisper-shelf__lead">有些话，只交给最稀有的一条鱼来送。你已经听见了 <strong>' + heardCount + ' / ' + total + '</strong> 封小信使带来的话。</p>' +
+      '<div class="whisper-shelf__list">';
+    core.PERIOD_ORDER.forEach(function (pid) {
+      var rare = core.fishInPeriod(pid).filter(function (fish) { return fish.rarity === 'rare'; })[0];
+      var info = rare ? whispers.getWhisper(rare.id) : null;
+      if (!rare || !info) return;
+      var infoPeriod = core.PERIODS[pid];
+      var heard = core.hasWhisper(game.basket, rare.id);
+      if (heard) {
+        var when = core.whisperAt(game.basket, rare.id);
+        out += '<article class="whisper-card is-unlocked whisper-card--' + pid + '" data-whisper-card="' + rare.id + '">' +
+          '<div class="whisper-card__top">' +
+            '<div class="whisper-card__art">' + fishArt(rare) + '</div>' +
+            '<div class="whisper-card__head">' +
+              '<p class="whisper-card__meta">' + infoPeriod.name + ' · ' + info.gift + '</p>' +
+              '<h3 class="whisper-card__title">' + info.title + '</h3>' +
+              '<time class="whisper-card__date" datetime="' + new Date(when).toISOString() + '">' + prettyWhen(when) + ' 初次听见</time>' +
+            '</div>' +
+            '<span class="whisper-card__seal" aria-hidden="true">' + info.seal + '</span>' +
+          '</div>' +
+          '<p class="whisper-card__quote">“' + info.preview + '”</p>' +
+          '<button type="button" class="whisper-card__replay" data-whisper-reopen="' + rare.id + '">' + info.replayLabel + '</button>' +
+        '</article>';
+      } else {
+        out += '<article class="whisper-card is-locked whisper-card--' + pid + '" data-whisper-card="' + rare.id + '">' +
+          '<div class="whisper-card__top">' +
+            '<div class="whisper-card__art whisper-card__art--sealed" aria-hidden="true"><span>？</span></div>' +
+            '<div class="whisper-card__head">' +
+              '<p class="whisper-card__meta">' + infoPeriod.name + ' · 还未遇见</p>' +
+              '<h3 class="whisper-card__title">一封还没送到的话</h3>' +
+              '<p class="whisper-card__hint">听说在' + infoPeriod.name + '，最稀有的鱼会带来一份小礼物。</p>' +
+            '</div>' +
+          '</div>' +
+        '</article>';
+      }
+    });
+    out += '</div><p class="whisper-shelf__note">小信使只会在第一次见面时把礼物送给你；以后想它们了，随时回来再听一次。它们的话只收在这台设备的浏览器里，不会上传。</p></div>';
+    return out;
+  }
+
+  function whisperArtHtml(species) {
+    return '<div class="whisper-art whisper-art--' + species.period + '" aria-hidden="true">' +
+      '<span class="whisper-art__prop"></span>' +
+      '<span class="whisper-art__halo"></span>' +
+      fishArt(species) +
+      '<span class="whisper-art__spark whisper-art__spark--a">✦</span>' +
+      '<span class="whisper-art__spark whisper-art__spark--b">✧</span>' +
+      '<span class="whisper-art__spark whisper-art__spark--c">·</span>' +
+    '</div>';
+  }
+
+  function whisperGreetingHtml(species, info) {
+    return '<div class="whisper-hello">' +
+      '<div class="whisper-hello__lights" aria-hidden="true"><span>✦</span><span>✧</span><span>·</span><span>✦</span><span>·</span></div>' +
+      '<p class="whisper-kicker">大肥鱼悄悄说</p>' +
+      '<h2 class="whisper-hello__title" id="fishing-whisper-title">' + whispers.GREETING + '</h2>' +
+      '<p class="whisper-hello__sub">这次遇见的是<span>' + species.name + '</span>，<br>它好像有份小礼物想送给你。</p>' +
+      '<button type="button" class="whisper-btn whisper-btn--gold" id="whisper-next">' + info.nextLabel + ' <span aria-hidden="true">→</span></button>' +
+    '</div>';
+  }
+
+  function whisperGiftHtml(species, info) {
+    var period = core.PERIODS[species.period];
+    var lines = info.lines.map(function (line) { return '<span>' + line + '</span>'; }).join('');
+    return '<div class="whisper-gift">' +
+      whisperArtHtml(species) +
+      '<p class="whisper-gift__kicker">' + period.name + ' · ' + period.place + '的小信使 · ' + info.gift + '</p>' +
+      '<article class="whisper-paper whisper-paper--' + species.period + '">' +
+        '<span class="whisper-paper__seal" aria-hidden="true">' + info.seal + '</span>' +
+        '<h2 class="whisper-paper__title" id="fishing-whisper-title">' + info.title + '</h2>' +
+        '<div class="whisper-paper__lines">' + lines + '</div>' +
+        '<p class="whisper-paper__sign">' + info.sign + '</p>' +
+      '</article>' +
+      '<div class="whisper-gift__actions"><button type="button" class="whisper-btn whisper-btn--gold" id="whisper-close">' + info.closeLabel + '</button></div>' +
+    '</div>';
+  }
+
+  function renderWhisper() {
+    if (!game.whisper) return;
+    var species = core.getFish(game.whisper.id);
+    var info = whispers.getWhisper(game.whisper.id);
+    if (!species || !info) { closeWhisper(false); return; }
+    dom.whisper.dataset.act = game.whisper.stage;
+    dom.whisper.dataset.whisper = species.id;
+    dom.whisperContent.innerHTML = game.whisper.stage === 'hello'
+      ? whisperGreetingHtml(species, info)
+      : whisperGiftHtml(species, info);
+    var focusTarget = byId(game.whisper.stage === 'hello' ? 'whisper-next' : 'whisper-close');
+    if (focusTarget) focusTarget.focus({ preventScroll: true });
+  }
+
+  function openWhisper(speciesId, options) {
+    if (!game.open) return;
+    var species = core.getFish(speciesId);
+    var info = whispers.getWhisper(speciesId);
+    if (!species || !info || !core.hasWhisper(game.basket, species.id)) return;
+    var opts = options || {};
+    game.whisper = {
+      id: species.id,
+      stage: opts.stage === 'hello' ? 'hello' : 'gift',
+      from: opts.from || 'drawer'
+    };
+    dom.whisper.hidden = false;
+    renderWhisper();
+  }
+
+  function advanceWhisper() {
+    if (!game.whisper || game.whisper.stage !== 'hello') return;
+    game.whisper.stage = 'gift';
+    renderWhisper();
+  }
+
+  function closeWhisper(restoreFocus) {
+    if (!game.whisper) return;
+    var id = game.whisper.id;
+    var from = game.whisper.from;
+    dom.whisper.hidden = true;
+    dom.whisperContent.innerHTML = '';
+    dom.whisper.removeAttribute('data-act');
+    dom.whisper.removeAttribute('data-whisper');
+    game.whisper = null;
+    if (restoreFocus === false) return;
+    var target = null;
+    if (from === 'result') {
+      target = byId('fishing-result-whisper') || byId('fishing-result-close');
+    } else {
+      target = dom.panelBody.querySelector('[data-whisper-reopen="' + id + '"]') || dom.tabWhispers || dom.atlasButton;
+    }
+    if (target) target.focus({ preventScroll: true });
+  }
+
   function renderDrawer() {
     if (!game.drawer) return;
     var tab = game.drawer.tab;
-    dom.tabAtlas.classList.toggle('is-active', tab === 'atlas');
-    dom.tabBasket.classList.toggle('is-active', tab === 'basket');
-    dom.tabAtlas.setAttribute('aria-selected', tab === 'atlas' ? 'true' : 'false');
-    dom.tabBasket.setAttribute('aria-selected', tab === 'basket' ? 'true' : 'false');
-    dom.tabAtlas.setAttribute('tabindex', tab === 'atlas' ? '0' : '-1');
-    dom.tabBasket.setAttribute('tabindex', tab === 'basket' ? '0' : '-1');
-    dom.panelBody.setAttribute('aria-labelledby', tab === 'atlas' ? 'fishing-tab-atlas' : 'fishing-tab-basket');
-    dom.panelBody.innerHTML = tab === 'atlas' ? atlasHtml() : basketHtml();
+    var tabs = { atlas: dom.tabAtlas, basket: dom.tabBasket, whispers: dom.tabWhispers };
+    Object.keys(tabs).forEach(function (name) {
+      var active = tab === name;
+      tabs[name].classList.toggle('is-active', active);
+      tabs[name].setAttribute('aria-selected', active ? 'true' : 'false');
+      tabs[name].setAttribute('tabindex', active ? '0' : '-1');
+    });
+    dom.panelBody.setAttribute('aria-labelledby', 'fishing-tab-' + tab);
+    dom.panelBody.innerHTML = tab === 'atlas' ? atlasHtml() : tab === 'basket' ? basketHtml() : whispersHtml();
     safeText(byId('fishing-tab-atlas-count'), core.caughtSpeciesCount(game.basket) + ' / ' + core.FISH.length);
     safeText(byId('fishing-tab-basket-count'), String(core.totalCatches(game.basket)));
+    safeText(byId('fishing-tab-whispers-count'), core.whisperCount(game.basket) + ' / ' + core.RARE_WHISPER_IDS.length);
     dom.panelBody.scrollTop = 0;
   }
 
@@ -630,11 +787,27 @@
   }
 
   function switchTab(tab) {
-    if (!game.drawer || (tab !== 'atlas' && tab !== 'basket')) return;
+    if (!game.drawer || (tab !== 'atlas' && tab !== 'basket' && tab !== 'whispers')) return;
     if (game.drawer.tab === tab) return;
     game.drawer.tab = tab;
-    if (tab === 'basket') reloadBasket();
+    if (tab !== 'atlas') reloadBasket();
     renderDrawer();
+  }
+
+  function stepDrawerTab(from, key) {
+    var order = ['atlas', 'basket', 'whispers'];
+    var index = order.indexOf(from);
+    if (index < 0) return false;
+    var next = -1;
+    if (key === 'ArrowRight') next = (index + 1) % order.length;
+    else if (key === 'ArrowLeft') next = (index + order.length - 1) % order.length;
+    else if (key === 'Home') next = 0;
+    else if (key === 'End') next = order.length - 1;
+    if (next < 0 || next === index) return false;
+    switchTab(order[next]);
+    var button = byId('fishing-tab-' + order[next]);
+    if (button) button.focus({ preventScroll: true });
+    return true;
   }
 
   // ---------- 打开 / 关闭钓鱼世界 ----------
@@ -664,7 +837,12 @@
     clearTimer('boundary');
     if (!dom.result.hidden) { dom.result.hidden = true; dom.resultContent.innerHTML = ''; }
     if (!dom.drawer.hidden) dom.drawer.hidden = true;
+    if (!dom.whisper.hidden) dom.whisper.hidden = true;
+    dom.whisperContent.innerHTML = '';
+    dom.whisper.removeAttribute('data-act');
+    dom.whisper.removeAttribute('data-whisper');
     game.drawer = null;
+    game.whisper = null;
     game.lastCatch = null;
     game.pending = null;
     game.target = null;
@@ -727,27 +905,39 @@
     dom.drawerBackdrop.addEventListener('click', function () { closeDrawer(true); });
     dom.tabAtlas.addEventListener('click', function () { switchTab('atlas'); });
     dom.tabBasket.addEventListener('click', function () { switchTab('basket'); });
-    dom.tabAtlas.addEventListener('keydown', function (event) {
-      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); dom.tabBasket.focus(); switchTab('basket'); }
+    dom.tabWhispers.addEventListener('click', function () { switchTab('whispers'); });
+    [['atlas', dom.tabAtlas], ['basket', dom.tabBasket], ['whispers', dom.tabWhispers]].forEach(function (pair) {
+      pair[1].addEventListener('keydown', function (event) {
+        if (stepDrawerTab(pair[0], event.key)) event.preventDefault();
+      });
     });
-    dom.tabBasket.addEventListener('keydown', function (event) {
-      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); dom.tabAtlas.focus(); switchTab('atlas'); }
+    dom.panelBody.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-whisper-reopen]');
+      if (button) openWhisper(button.getAttribute('data-whisper-reopen'), { stage: 'gift', from: 'drawer' });
     });
     dom.resultContent.addEventListener('click', function (event) {
       if (event.target.closest('#fishing-result-close')) closeResult(false);
       else if (event.target.closest('#fishing-result-again')) closeResult(true);
+      else if (event.target.closest('#fishing-result-whisper')) openWhisper(event.target.closest('#fishing-result-whisper').getAttribute('data-whisper-id'), { stage: 'gift', from: 'result' });
     });
     dom.resultBackdrop.addEventListener('click', function () { closeResult(false); });
+    dom.whisperBackdrop.addEventListener('click', function () { closeWhisper(true); });
+    dom.whisperContent.addEventListener('click', function (event) {
+      if (event.target.closest('#whisper-next')) advanceWhisper();
+      else if (event.target.closest('#whisper-close')) closeWhisper(true);
+    });
 
     document.addEventListener('keydown', function (event) {
       if (!game.open) return;
       if (event.key === 'Escape') {
-        if (!dom.result.hidden) { event.preventDefault(); closeResult(false); }
+        if (!dom.whisper.hidden) { event.preventDefault(); closeWhisper(true); }
+        else if (!dom.result.hidden) { event.preventDefault(); closeResult(false); }
         else if (!dom.drawer.hidden) { event.preventDefault(); closeDrawer(true); }
         else { event.preventDefault(); closeFishing(); }
         return;
       }
-      if (!dom.result.hidden) trapTab(event, dom.resultCard);
+      if (!dom.whisper.hidden) trapTab(event, dom.whisperCard);
+      else if (!dom.result.hidden) trapTab(event, dom.resultCard);
       else if (!dom.drawer.hidden) trapTab(event, dom.panel);
     });
 
@@ -792,10 +982,15 @@
     dom.drawerBackdrop = byId('fishing-drawer-backdrop');
     dom.tabAtlas = byId('fishing-tab-atlas');
     dom.tabBasket = byId('fishing-tab-basket');
+    dom.tabWhispers = byId('fishing-tab-whispers');
     dom.result = byId('fishing-result');
     dom.resultCard = byId('fishing-result-card');
     dom.resultContent = byId('fishing-result-content');
     dom.resultBackdrop = byId('fishing-result-backdrop');
+    dom.whisper = byId('fishing-whisper');
+    dom.whisperCard = byId('fishing-whisper-card');
+    dom.whisperContent = byId('fishing-whisper-content');
+    dom.whisperBackdrop = byId('fishing-whisper-backdrop');
     dom.main = byId('main');
     if (!dom.scene || !dom.castButton || !dom.openButton) return;
     game.storage = safeStorage();

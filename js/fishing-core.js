@@ -16,6 +16,7 @@
 
   var STORAGE_KEY = 'xing-fishing-v1';
   var MAX_HISTORY = 200;
+  var RARE_WHISPER_IDS = [];
 
   var PERIOD_ORDER = ['dawn', 'day', 'dusk', 'starry', 'midnight'];
 
@@ -144,6 +145,7 @@
 
   var FISH_BY_ID = {};
   FISH.forEach(function (fish) { FISH_BY_ID[fish.id] = fish; });
+  RARE_WHISPER_IDS = FISH.filter(function (fish) { return fish.rarity === 'rare'; }).map(function (fish) { return fish.id; });
 
   function fishInPeriod(periodId) {
     return FISH.filter(function (fish) { return fish.period === periodId; });
@@ -204,7 +206,7 @@
   // ---------- 鱼篓（localStorage 里的相遇记录） ----------
 
   function emptyState() {
-    return { version: 1, catches: [] };
+    return { version: 1, catches: [], whispers: {} };
   }
 
   function cleanCatch(item) {
@@ -236,7 +238,18 @@
       });
     }
     if (catches.length > MAX_HISTORY) catches = catches.slice(catches.length - MAX_HISTORY);
-    return { version: 1, catches: catches };
+    // 旧版存档里没有 whispers，读出来会是空对象；不迁移、不重置。
+    var whispers = {};
+    if (data && data.whispers && typeof data.whispers === 'object' && !Array.isArray(data.whispers)) {
+      Object.keys(data.whispers).forEach(function (id) {
+        var species = FISH_BY_ID[id];
+        var timestamp = data.whispers[id];
+        if (species && species.rarity === 'rare' && typeof timestamp === 'number' && isFinite(timestamp) && timestamp > 0) {
+          whispers[id] = timestamp;
+        }
+      });
+    }
+    return { version: 1, catches: catches, whispers: whispers };
   }
 
   function parseState(raw) {
@@ -271,7 +284,7 @@
     var isNew = !prev.catches.some(function (entry) { return entry.speciesId === clean.speciesId; });
     var catches = prev.catches.concat([clean]);
     if (catches.length > MAX_HISTORY) catches = catches.slice(catches.length - MAX_HISTORY);
-    return { ok: true, isNew: isNew, state: { version: 1, catches: catches } };
+    return { ok: true, isNew: isNew, state: { version: 1, catches: catches, whispers: prev.whispers } };
   }
 
   function hasCaught(state, speciesId) {
@@ -298,9 +311,45 @@
     return normalizeState(state).catches.slice().reverse();
   }
 
+  // ---------- 小鱼带来的话：只有稀有鱼有小信使礼物 ----------
+
+  function hasWhisper(state, speciesId) {
+    return Object.prototype.hasOwnProperty.call(normalizeState(state).whispers, speciesId);
+  }
+
+  function whisperAt(state, speciesId) {
+    var whispers = normalizeState(state).whispers;
+    return Object.prototype.hasOwnProperty.call(whispers, speciesId) ? whispers[speciesId] : null;
+  }
+
+  function whisperCount(state) {
+    return Object.keys(normalizeState(state).whispers).length;
+  }
+
+  function recordWhisper(state, speciesId, timestamp) {
+    var prev = normalizeState(state);
+    var species = FISH_BY_ID[speciesId];
+    if (!species || species.rarity !== 'rare' ||
+      typeof timestamp !== 'number' || !isFinite(timestamp) || timestamp <= 0) {
+      return { ok: false, isFirst: false, state: prev };
+    }
+    if (Object.prototype.hasOwnProperty.call(prev.whispers, speciesId)) {
+      return { ok: true, isFirst: false, state: prev };
+    }
+    var whispers = {};
+    Object.keys(prev.whispers).forEach(function (id) { whispers[id] = prev.whispers[id]; });
+    whispers[speciesId] = timestamp;
+    return {
+      ok: true,
+      isFirst: true,
+      state: { version: 1, catches: prev.catches, whispers: whispers }
+    };
+  }
+
   return {
     STORAGE_KEY: STORAGE_KEY,
     MAX_HISTORY: MAX_HISTORY,
+    RARE_WHISPER_IDS: RARE_WHISPER_IDS,
     PERIOD_ORDER: PERIOD_ORDER,
     PERIODS: PERIODS,
     RARITY: RARITY,
@@ -319,6 +368,10 @@
     countOf: countOf,
     totalCatches: totalCatches,
     caughtSpeciesCount: caughtSpeciesCount,
-    catchesNewest: catchesNewest
+    catchesNewest: catchesNewest,
+    hasWhisper: hasWhisper,
+    whisperAt: whisperAt,
+    whisperCount: whisperCount,
+    recordWhisper: recordWhisper
   };
 });

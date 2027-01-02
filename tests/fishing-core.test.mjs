@@ -136,3 +136,61 @@ test('鱼篓在 localStorage 里读写一轮不变；坏 JSON、陌生鱼和超�
   assert.equal(trimmed.catches.length, core.MAX_HISTORY);
   assert.equal(trimmed.catches[0].caughtAt, 31);
 });
+
+test('小鱼带来的话：只有稀有鱼会留下记录，第一次才是真的第一次', () => {
+  const base = core.emptyState();
+  assert.deepEqual(base.whispers, {});
+  assert.deepEqual(core.RARE_WHISPER_IDS.slice().sort(), ['dawn-koi', 'letter-fish', 'moon-eel', 'sky-flying', 'sunset-lantern']);
+  assert.equal(core.recordWhisper(base, 'dew', 1000).ok, false);
+  assert.equal(core.recordWhisper(base, 'dragon', 1000).ok, false);
+  assert.equal(core.recordWhisper(base, 'letter-fish', 0).ok, false);
+  assert.equal(core.recordWhisper(base, 'letter-fish', NaN).ok, false);
+
+  const first = core.recordWhisper(base, 'letter-fish', 1000);
+  assert.equal(first.ok, true);
+  assert.equal(first.isFirst, true);
+  assert.equal(first.state.whispers['letter-fish'], 1000);
+  assert.equal(core.hasWhisper(first.state, 'letter-fish'), true);
+  assert.equal(core.whisperAt(first.state, 'letter-fish'), 1000);
+  assert.equal(core.whisperCount(first.state), 1);
+  assert.equal(core.hasWhisper(base, 'letter-fish'), false, '原状态不能被改动');
+
+  const again = core.recordWhisper(first.state, 'letter-fish', 5000);
+  assert.equal(again.ok, true);
+  assert.equal(again.isFirst, false);
+  assert.equal(core.whisperAt(again.state, 'letter-fish'), 1000, '第一次听见的时间要留住');
+  assert.equal(core.whisperCount(again.state), 1);
+});
+
+test('钓到新鱼不会冲掉已经听见的话；旧存档没有这个字段也能继续玩', () => {
+  const heard = core.recordWhisper(core.emptyState(), 'dawn-koi', 1000).state;
+  const next = core.recordCatch(heard, { speciesId: 'dew', sizeCm: 6.2, weightG: 18, caughtAt: 2000 });
+  assert.equal(next.ok, true);
+  assert.equal(core.hasWhisper(next.state, 'dawn-koi'), true);
+  assert.equal(core.whisperAt(next.state, 'dawn-koi'), 1000);
+  assert.equal(next.state.catches.length, 1);
+
+  const legacy = core.parseState(JSON.stringify({ version: 1, catches: [{ speciesId: 'moon-eel', sizeCm: 40, weightG: 300, caughtAt: 1234 }] }));
+  assert.equal(legacy.catches.length, 1);
+  assert.deepEqual(legacy.whispers, {});
+  assert.equal(core.hasWhisper(legacy, 'moon-eel'), false, '旧存档里的鱼还在，只是彩蛋从下一次听见开始');
+});
+
+test('小鱼带来的话跟着存档往返；坏掉的彩蛋记录会被忽略', () => {
+  const store = new Map();
+  const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) };
+  let state = core.recordCatch(core.emptyState(), { speciesId: 'moon-eel', sizeCm: 40, weightG: 300, caughtAt: 1234 }).state;
+  state = core.recordWhisper(state, 'moon-eel', 1500).state;
+  state = core.recordWhisper(state, 'sky-flying', 1800).state;
+  assert.equal(core.saveState(storage, state), true);
+  const loaded = core.loadState(storage);
+  assert.deepEqual(loaded, state);
+  assert.equal(core.whisperCount(loaded), 2);
+
+  const dirty = core.parseState(JSON.stringify({
+    version: 1,
+    whispers: { 'moon-eel': 1500, dew: 1, ghost: 2, 'letter-fish': -5, 'dawn-koi': '昨天' },
+    catches: []
+  }));
+  assert.deepEqual(dirty.whispers, { 'moon-eel': 1500 });
+});

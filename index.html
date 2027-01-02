@@ -277,13 +277,21 @@
         <header class="fishing-panel__head">
           <p class="fishing-panel__kicker">梦海手账</p>
           <h2 id="fishing-drawer-title">图鉴与鱼篓</h2>
-          <p class="fishing-panel__lead">钓到过的鱼会亮起来；每一次相遇，鱼篓都记得。</p>
+          <p class="fishing-panel__lead">钓到过的鱼会亮起来；每一次相遇，鱼篓都记得。遇见最稀有的一条，还会收到它带来的话。</p>
         </header>
-        <div class="fishing-tabs" role="tablist" aria-label="图鉴与鱼篓">
+        <div class="fishing-tabs" role="tablist" aria-label="图鉴、鱼篓与小鱼带来的话">
           <button type="button" class="fishing-tab is-active" id="fishing-tab-atlas" role="tab" aria-selected="true" aria-controls="fishing-panel-body" tabindex="0">图鉴 <span id="fishing-tab-atlas-count">0 / 15</span></button>
           <button type="button" class="fishing-tab" id="fishing-tab-basket" role="tab" aria-selected="false" aria-controls="fishing-panel-body" tabindex="-1">鱼篓 <span id="fishing-tab-basket-count">0</span></button>
+          <button type="button" class="fishing-tab fishing-tab--whispers" id="fishing-tab-whispers" role="tab" aria-selected="false" aria-controls="fishing-panel-body" tabindex="-1">小鱼带来的话 <span id="fishing-tab-whispers-count">0 / 5</span></button>
         </div>
         <div class="fishing-panel__body" id="fishing-panel-body" role="tabpanel" aria-labelledby="fishing-tab-atlas"></div>
+      </section>
+    </div>
+
+    <div class="fishing-whisper" id="fishing-whisper" hidden>
+      <div class="fishing-whisper__backdrop" id="fishing-whisper-backdrop"></div>
+      <section class="fishing-whisper__card" id="fishing-whisper-card" role="dialog" aria-modal="true" aria-labelledby="fishing-whisper-title" tabindex="-1">
+        <div id="fishing-whisper-content"></div>
       </section>
     </div>
   </section>
@@ -298,6 +306,7 @@
   <script src="js/letter-store.js"></script>
   <script src="js/fishing-clock.js"></script>
   <script src="js/fishing-core.js"></script>
+  <script src="js/fishing-whispers.js"></script>
   <script src="js/app.js"></script>
   <script src="js/fishing-game.js"></script>
 </body>

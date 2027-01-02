@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url);
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const core = require('../js/fishing-core.js');
+const whispers = require('../js/fishing-whispers.js');
 
 const outIndex = process.argv.indexOf('--out');
 const outDir = path.resolve(outIndex > -1 ? process.argv[outIndex + 1] : path.join(projectRoot, 'tests', 'fishing-screens'));
@@ -172,7 +173,7 @@ async function main() {
     shotCount += 1;
   }
 
-  async function prepare({ width, height, mobile = false, when, clearStorage = true, reducedMotion = true, dynamic = false }) {
+  async function prepare({ width, height, mobile = false, when, clearStorage = true, reducedMotion = true, dynamic = false, commonOnly = true, randomValue = null }) {
     const now = typeof when === 'number' ? when : Date.parse(when);
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width, height, deviceScaleFactor: 1, mobile, screenWidth: width, screenHeight: height,
@@ -194,6 +195,7 @@ async function main() {
           static now() { return currentTime(); }
         }
         window.Date = MockDate;
+        ${randomValue !== null ? `Math.random = () => ${Number(randomValue)};` : (commonOnly ? 'Math.random = () => 0;' : '')}
       })();
     `;
     const added = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: mockScript });
@@ -338,6 +340,59 @@ async function main() {
       midnight: '2027-01-02T23:30:00+08:00'
     };
     const periods = ['dawn', 'day', 'dusk', 'starry', 'midnight'];
+    const rareFish = (pid) => core.FISH.find((fish) => fish.period === pid && fish.rarity === 'rare');
+    const readWhisper = () => evaluate(`(() => {
+      const overlay = document.getElementById('fishing-whisper');
+      const card = document.getElementById('fishing-whisper-card');
+      const content = document.getElementById('fishing-whisper-content');
+      const title = document.getElementById('fishing-whisper-title');
+      const close = document.getElementById('whisper-close');
+      const box = card.getBoundingClientRect();
+      const closeBox = close ? close.getBoundingClientRect() : null;
+      return {
+        hidden: overlay.hidden, act: overlay.dataset.act || '', id: overlay.dataset.whisper || '',
+        title: title ? title.textContent.trim() : '',
+        text: content.textContent.replace(/\\s+/g, ' ').trim(),
+        lines: [...document.querySelectorAll('.whisper-paper__lines span')].map((el) => el.textContent.trim()),
+        sign: document.querySelector('.whisper-paper__sign') ? document.querySelector('.whisper-paper__sign').textContent.trim() : '',
+        active: document.activeElement.id,
+        box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height },
+        cardClient: card.clientHeight, cardScroll: card.scrollHeight, scrollTop: card.scrollTop, overflowY: getComputedStyle(card).overflowY,
+        closeRect: closeBox ? { left: closeBox.left, top: closeBox.top, right: closeBox.right, bottom: closeBox.bottom } : null,
+        vw: innerWidth, vh: innerHeight
+      };
+    })()`);
+    const readWhisperDrawer = () => evaluate(`(() => {
+      const cards = [...document.querySelectorAll('.whisper-card')];
+      const unlocked = cards.filter((el) => el.classList.contains('is-unlocked'));
+      const selected = [...document.querySelectorAll('.fishing-tab')].filter((el) => el.getAttribute('aria-selected') === 'true').map((el) => el.id);
+      const p = document.getElementById('fishing-panel').getBoundingClientRect();
+      return {
+        cards: cards.length, unlocked: unlocked.length, locked: cards.length - unlocked.length,
+        count: document.getElementById('fishing-progress').textContent.trim(),
+        tabCount: document.getElementById('fishing-tab-whispers-count').textContent.trim(),
+        selected, label: document.getElementById('fishing-panel-body').getAttribute('aria-labelledby'),
+        unlockedTitle: unlocked[0] ? unlocked[0].querySelector('.whisper-card__title').textContent.trim() : '',
+        unlockedTime: unlocked[0] ? unlocked[0].querySelector('.whisper-card__date').textContent.trim() : '',
+        unlockedText: unlocked[0] ? unlocked[0].textContent.replace(/\\s+/g, ' ').trim() : '',
+        active: document.activeElement.id,
+        panel: { left: p.left, top: p.top, right: p.right, bottom: p.bottom },
+        vw: innerWidth, vh: innerHeight,
+        bodyOverflow: getComputedStyle(document.getElementById('fishing-panel-body')).overflowY
+      };
+    })()`);
+
+    async function openRareWhisper(pid, screen = {}) {
+      const rare = rareFish(pid);
+      await prepare({ width: 1440, height: 900, when: times[pid], randomValue: 0.95, ...screen });
+      await openFishing();
+      await click('fishing-cast-button');
+      assert.ok(await waitUntil(async () => (await phase()) === 'biting', 4500), `${pid}：稀有鱼没有咬钩`);
+      await click('fishing-cast-button');
+      assert.ok(await waitUntil(async () => await evaluate("!document.getElementById('fishing-whisper').hidden"), 2500), `${pid}：稀有鱼没有带来悄悄话`);
+      const shotName = screen.mobile ? `${screen.prefix || 'mobile'}-${pid}` : `desktop-${pid}`;
+      return { rare, shotName };
+    }
 
     console.log('一、五段水色、十五种鱼：桌面 1440×900');
     for (const pid of periods) {
@@ -460,6 +515,193 @@ async function main() {
       }
       report(`${label} ${width}×${height}`, '清晨、晚霞、深夜布局都正常');
     }
+
+    console.log('六、五条稀有鱼的悄悄话：大肥鱼先说一句，小鱼再送礼物');
+    for (const pid of periods) {
+      const { rare, shotName } = await openRareWhisper(pid);
+      const info = whispers.getWhisper(rare.id);
+      let view = await readWhisper();
+      assert.equal(view.hidden, false);
+      assert.equal(view.act, 'hello');
+      assert.equal(view.id, rare.id);
+      assert.equal(view.title, whispers.GREETING);
+      assert.equal(view.active, 'whisper-next');
+      assert.ok(view.text.includes('大肥鱼悄悄说') && view.text.includes(rare.name), `${rare.name}：见面的话不完整`);
+      assert.ok(view.box.left >= -1 && view.box.right <= view.vw + 1 && view.box.top >= -1 && view.box.bottom <= view.vh + 1, `${rare.name}：见面卡出界 ${JSON.stringify(view.box)}`);
+      assert.ok(view.cardScroll <= view.cardClient + 1, `${rare.name}：见面卡需要滚动才看得全`);
+      await shot(`whisper-${shotName}-hello`);
+      await click('whisper-next');
+      assert.ok(await waitUntil(async () => (await readWhisper()).act === 'gift', 1200), `${rare.name}：点不开小礼物`);
+      view = await readWhisper();
+      assert.equal(view.title, info.title);
+      assert.deepEqual(view.lines, info.lines);
+      assert.equal(view.sign, info.sign);
+      assert.equal(view.active, 'whisper-close');
+      assert.ok(view.text.includes(info.gift), `${rare.name}：礼物说明不见了`);
+      assert.ok(view.box.left >= -1 && view.box.right <= view.vw + 1 && view.box.top >= -1 && view.box.bottom <= view.vh + 1, `${rare.name}：礼物卡出界 ${JSON.stringify(view.box)}`);
+      assert.ok(view.cardScroll <= view.cardClient + 1, `${rare.name}：礼物卡需要滚动才看得全`);
+      await shot(`whisper-${shotName}-gift`);
+      const saved = await evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(core.STORAGE_KEY)}) || 'null')`);
+      assert.ok(saved && saved.whispers && Number.isFinite(saved.whispers[rare.id]), `${rare.name}：初次听见没有存下`);
+      await click('whisper-close');
+      assert.ok(await waitUntil(async () => await evaluate("document.getElementById('fishing-whisper').hidden && document.activeElement.id === 'fishing-result-whisper'"), 1000), '关闭礼物后没有回到结果卡');
+      assert.equal(await evaluate('document.activeElement.id'), 'fishing-result-whisper');
+      await click('fishing-result-close');
+      assert.ok(await waitUntil(async () => await evaluate("document.getElementById('fishing-result').hidden && document.getElementById('fishing-world').dataset.state === 'idle'"), 1200));
+      report(`${rare.name} · ${core.PERIODS[pid].name}`, `${info.title}，礼物与文案正确`);
+    }
+
+    console.log('七、再听一次、三枚页签、只记第一次');
+    const replayOpen = await openRareWhisper('dusk');
+    const replayRare = replayOpen.rare;
+    const replayInfo = whispers.getWhisper(replayRare.id);
+    let replayView = await readWhisper();
+    assert.equal(replayView.act, 'hello');
+    await click('whisper-next');
+    assert.ok(await waitUntil(async () => (await readWhisper()).act === 'gift', 1200));
+    await click('whisper-close');
+    assert.ok(await waitUntil(async () => await evaluate("document.getElementById('fishing-whisper').hidden"), 1000));
+    assert.equal(await evaluate('document.activeElement.id'), 'fishing-result-whisper');
+    const firstSaved = await evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(core.STORAGE_KEY)}) || 'null')`);
+    const firstHeardAt = firstSaved.whispers[replayRare.id];
+    assert.ok(Number.isFinite(firstHeardAt) && firstHeardAt > 0);
+    assert.equal(firstSaved.catches.length, 1);
+    await shot('whisper-desktop-dusk-result-replay');
+    await click('fishing-result-close');
+    assert.ok(await waitUntil(async () => await evaluate("document.getElementById('fishing-result').hidden"), 1000));
+    await click('fishing-atlas-button');
+    assert.ok(await waitUntil(async () => await evaluate("!document.getElementById('fishing-drawer').hidden"), 1000));
+    await evaluate("document.getElementById('fishing-tab-atlas').focus()");
+    await key('ArrowRight');
+    await sleep(80);
+    let drawer = await readWhisperDrawer();
+    assert.deepEqual(drawer.selected, ['fishing-tab-basket']);
+    assert.equal(drawer.active, 'fishing-tab-basket');
+    await key('ArrowRight');
+    await sleep(100);
+    drawer = await readWhisperDrawer();
+    assert.deepEqual(drawer.selected, ['fishing-tab-whispers']);
+    assert.equal(drawer.active, 'fishing-tab-whispers');
+    assert.equal(drawer.label, 'fishing-tab-whispers');
+    assert.equal(drawer.cards, 5);
+    assert.equal(drawer.unlocked, 1);
+    assert.equal(drawer.locked, 4);
+    assert.equal(drawer.count, '1 / 15');
+    assert.equal(drawer.tabCount, '1 / 5');
+    assert.equal(drawer.unlockedTitle, replayInfo.title);
+    assert.ok(drawer.unlockedTime.includes('1月2日') && drawer.unlockedTime.includes('初次听见'), '没有记下第一次听见的日期');
+    assert.ok(drawer.unlockedText.includes(replayInfo.preview), '卡片里没有带上一句悄悄话');
+    assert.ok(drawer.unlockedText.includes(replayInfo.replayLabel), '卡片上缺少重听按钮');
+    assert.equal(drawer.bodyOverflow, 'auto');
+    assert.ok(drawer.panel.left >= -1 && drawer.panel.right <= drawer.vw + 1 && drawer.panel.top >= -1 && drawer.panel.bottom <= drawer.vh + 1);
+    await shot('whisper-desktop-dusk-shelf');
+    await key('ArrowRight');
+    await sleep(80);
+    assert.deepEqual((await readWhisperDrawer()).selected, ['fishing-tab-atlas']);
+    await click('fishing-tab-whispers');
+    await sleep(80);
+    assert.deepEqual((await readWhisperDrawer()).selected, ['fishing-tab-whispers']);
+    await key('Escape');
+    assert.equal(await evaluate('document.getElementById("fishing-drawer").hidden'), true);
+    assert.equal(await evaluate('document.activeElement.id'), 'fishing-atlas-button');
+    await click('fishing-cast-button');
+    assert.ok(await waitUntil(async () => (await phase()) === 'biting', 4500));
+    await click('fishing-cast-button');
+    assert.ok(await waitUntil(async () => (await phase()) === 'result', 2500));
+    const secondView = await evaluate(`(() => ({
+      whisperHidden: document.getElementById('fishing-whisper').hidden,
+      active: document.activeElement.id,
+      replay: !!document.getElementById('fishing-result-whisper'),
+      title: document.getElementById('fishing-result-title').textContent.trim()
+    }))()`);
+    assert.equal(secondView.whisperHidden, true, '第二次遇见同一条稀有鱼不该再打断');
+    assert.equal(secondView.active, 'fishing-result-close');
+    assert.equal(secondView.replay, true);
+    const secondSaved = await evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(core.STORAGE_KEY)}) || 'null')`);
+    assert.equal(secondSaved.catches.length, 2);
+    assert.equal(secondSaved.whispers[replayRare.id], firstHeardAt, '初次听见的时间被第二次覆盖了');
+    await shot('whisper-desktop-dusk-replay-result');
+    await click('fishing-result-whisper');
+    assert.ok(await waitUntil(async () => (await readWhisper()).act === 'gift', 1000));
+    replayView = await readWhisper();
+    assert.equal(replayView.active, 'whisper-close');
+    assert.equal(replayView.title, replayInfo.title);
+    await click('whisper-close');
+    assert.ok(await waitUntil(async () => await evaluate("document.getElementById('fishing-whisper').hidden"), 1000));
+    assert.equal(await evaluate('document.activeElement.id'), 'fishing-result-whisper');
+    report('小鱼带来的话', '五个格子、只点亮一份、初次时间不变；第二次不打断');
+
+    console.log('八、手机上的晚安信与小屏页签');
+    const mobileWhisper = await openRareWhisper('midnight', { width: 390, height: 844, mobile: true, prefix: 'mobile' });
+    assert.equal(mobileWhisper.rare.id, 'letter-fish');
+    const mobileInfo = whispers.getWhisper('letter-fish');
+    let mobileView = await readWhisper();
+    assert.equal(mobileView.act, 'hello');
+    assert.equal(mobileView.active, 'whisper-next');
+    assert.ok(mobileView.box.left >= -1 && mobileView.box.right <= mobileView.vw + 1 && mobileView.box.top >= -1 && mobileView.box.bottom <= mobileView.vh + 1);
+    await shot('whisper-mobile-midnight-hello');
+    await click('whisper-next');
+    assert.ok(await waitUntil(async () => (await readWhisper()).act === 'gift', 1200));
+    mobileView = await readWhisper();
+    assert.equal(mobileView.id, 'letter-fish');
+    assert.equal(mobileView.title, mobileInfo.title);
+    assert.deepEqual(mobileView.lines, mobileInfo.lines);
+    assert.equal(mobileView.overflowY, 'auto');
+    assert.ok(mobileView.box.left >= -1 && mobileView.box.right <= mobileView.vw + 1 && mobileView.box.top >= -1 && mobileView.box.bottom <= mobileView.vh + 1, '手机晚安信卡片出界：' + JSON.stringify(mobileView.box));
+    await shot('whisper-mobile-midnight-gift-top');
+    const mobileScrollable = mobileView.cardScroll > mobileView.cardClient + 1;
+    if (mobileScrollable) {
+      await evaluate("(() => { const card = document.getElementById('fishing-whisper-card'); card.scrollTop = card.scrollHeight; return card.scrollTop; })()");
+      await sleep(100);
+      mobileView = await readWhisper();
+      assert.ok(mobileView.scrollTop > 0, '手机上的晚安信没有滚动到底');
+      assert.ok(Math.abs(mobileView.scrollTop + mobileView.cardClient - mobileView.cardScroll) <= 2, '手机上的晚安信停在了半路');
+    } else {
+      assert.ok(mobileView.cardScroll <= mobileView.cardClient + 1, '晚安信内容被裁掉了');
+    }
+    assert.ok(mobileView.closeRect && mobileView.closeRect.left >= 0 && mobileView.closeRect.right <= mobileView.vw + 1 && mobileView.closeRect.top >= 0 && mobileView.closeRect.bottom <= mobileView.vh + 1, '手机晚安信的收好按钮不在画面内');
+    if (mobileScrollable) await shot('whisper-mobile-midnight-gift-bottom');
+    await click('whisper-close');
+    assert.ok(await waitUntil(async () => await evaluate("document.getElementById('fishing-whisper').hidden"), 1000));
+    assert.equal(await evaluate('document.activeElement.id'), 'fishing-result-whisper');
+    await click('fishing-result-close');
+    assert.ok(await waitUntil(async () => await evaluate("document.getElementById('fishing-result').hidden"), 1000));
+    await click('fishing-atlas-button');
+    assert.ok(await waitUntil(async () => await evaluate("!document.getElementById('fishing-drawer').hidden"), 1000));
+    await click('fishing-tab-whispers');
+    assert.ok(await waitUntil(async () => (await readWhisperDrawer()).selected.includes('fishing-tab-whispers'), 1000));
+    await sleep(100);
+    const mobileDrawer = await readWhisperDrawer();
+    assert.equal(mobileDrawer.cards, 5);
+    assert.equal(mobileDrawer.unlocked, 1);
+    assert.equal(mobileDrawer.locked, 4);
+    assert.equal(mobileDrawer.tabCount, '1 / 5');
+    assert.ok(mobileDrawer.unlockedTitle === mobileInfo.title && mobileDrawer.unlockedTime.includes('初次听见'));
+    assert.ok(mobileDrawer.panel.left >= -1 && mobileDrawer.panel.right <= mobileDrawer.vw + 1 && mobileDrawer.panel.top >= -1 && mobileDrawer.panel.bottom <= mobileDrawer.vh + 1, '手机上的小鱼带来的话抽屉出界');
+    await shot('whisper-mobile-midnight-shelf');
+    await key('Escape');
+    assert.equal(await evaluate('document.getElementById("fishing-drawer").hidden'), true);
+    report('手机 390×844', '晚安信一屏读得完；底部三枚页签和五个格子都放得下');
+
+    console.log('九、横屏上摊开的信纸');
+    const landscapeWhisper = await openRareWhisper('dusk', { width: 844, height: 390, mobile: true, prefix: 'landscape' });
+    let landscapeView = await readWhisper();
+    assert.equal(landscapeView.act, 'hello');
+    assert.ok(landscapeView.box.left >= -1 && landscapeView.box.right <= landscapeView.vw + 1 && landscapeView.box.top >= -1 && landscapeView.box.bottom <= landscapeView.vh + 1);
+    assert.ok(landscapeView.cardScroll <= landscapeView.cardClient + 1, '横屏上的见面卡需要滚动');
+    await shot('whisper-landscape-dusk-hello');
+    await click('whisper-next');
+    assert.ok(await waitUntil(async () => (await readWhisper()).act === 'gift', 1200));
+    landscapeView = await readWhisper();
+    assert.equal(landscapeView.id, landscapeWhisper.rare.id);
+    assert.equal(landscapeView.active, 'whisper-close');
+    assert.ok(landscapeView.box.left >= -1 && landscapeView.box.right <= landscapeView.vw + 1 && landscapeView.box.top >= -1 && landscapeView.box.bottom <= landscapeView.vh + 1, '横屏礼物卡出界：' + JSON.stringify(landscapeView.box));
+    assert.ok(landscapeView.cardScroll <= landscapeView.cardClient + 1, '横屏摊开的信纸仍需要滚动');
+    await shot('whisper-landscape-dusk-gift');
+    await click('whisper-close');
+    assert.ok(await waitUntil(async () => await evaluate("document.getElementById('fishing-whisper').hidden"), 1000));
+    report('手机横屏 844×390', '插画在左、信纸在右，整封信一屏读得完');
+
     assert.deepEqual(pageErrors, [], '页面出现脚本错误');
     assert.deepEqual(networkFailures, [], '页面出现失败请求');
     const external = [...networkUrls].filter((url) => url !== origin + '/' && !url.startsWith(origin + '/'));

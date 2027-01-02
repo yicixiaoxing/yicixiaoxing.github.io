@@ -2210,6 +2210,1367 @@
   }
 }
 
+/* ---------- 稀有鱼带来的话 · 晚霞与夜里的惊喜 ---------- */
+
+.fishing-result__replay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 0 auto 0.78rem;
+  padding: 0.38rem 0.95rem;
+  border: 1px solid rgba(255, 221, 164, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 208, 130, 0.09);
+  color: #ffe3b0;
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.fishing-result__replay span {
+  color: #ffd790;
+  font-size: 0.72rem;
+  text-shadow: 0 0 10px rgba(255, 214, 140, 0.65);
+}
+
+.fishing-result__replay:hover {
+  border-color: rgba(255, 227, 177, 0.55);
+  background: rgba(255, 208, 130, 0.16);
+  transform: translateY(-1px);
+}
+
+.fishing-result__replay:focus-visible {
+  outline: 2px solid #ffe0a4;
+  outline-offset: 3px;
+}
+
+.fishing-whisper {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(0.6rem, 2.8vw, 1.8rem);
+}
+
+.fishing-whisper[hidden] {
+  display: none !important;
+}
+
+.fishing-whisper__backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 36%, rgba(40, 62, 113, 0.32), transparent 62%),
+    rgba(3, 8, 22, 0.87);
+  -webkit-backdrop-filter: blur(16px) saturate(0.9);
+  backdrop-filter: blur(16px) saturate(0.9);
+  animation: fishing-veil-in 0.35s ease both;
+}
+
+.fishing-whisper__card {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 34rem);
+  max-height: calc(100dvh - 1.2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(1.15rem, 3.2vh, 1.85rem) clamp(0.95rem, 3.4vw, 2.1rem);
+  border: 1px solid rgba(164, 195, 255, 0.25);
+  border-radius: 1.85rem;
+  background:
+    radial-gradient(110% 80% at 50% 0%, rgba(96, 130, 211, 0.24), transparent 56%),
+    linear-gradient(160deg, rgba(27, 47, 88, 0.97), rgba(11, 23, 52, 0.98));
+  box-shadow:
+    0 30px 80px rgba(2, 6, 20, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #f4f2ec;
+  text-align: center;
+  outline: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 221, 164, 0.35) transparent;
+  animation: fishing-card-in 0.52s cubic-bezier(0.22, 0.8, 0.28, 1) both;
+}
+
+.fishing-whisper__card::-webkit-scrollbar {
+  width: 0.35rem;
+}
+
+.fishing-whisper__card::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: rgba(255, 221, 164, 0.32);
+}
+
+.whisper-hello {
+  position: relative;
+  padding: 0.25rem 0 0.35rem;
+}
+
+.whisper-hello__lights {
+  position: relative;
+  width: 100%;
+  height: clamp(2.8rem, 7vh, 4.4rem);
+  margin-bottom: 0.15rem;
+}
+
+.whisper-hello__lights span {
+  position: absolute;
+  color: #ffe5b1;
+  font-family: var(--font-title);
+  line-height: 1;
+  text-shadow: 0 0 18px rgba(255, 207, 123, 0.82);
+  animation: whisper-twinkle 2.8s ease-in-out infinite alternate;
+}
+
+.whisper-hello__lights span:nth-child(1) {
+  top: 32%;
+  left: 23%;
+  font-size: 1.2rem;
+  animation-delay: -0.8s;
+}
+
+.whisper-hello__lights span:nth-child(2) {
+  top: 12%;
+  left: 48%;
+  font-size: 0.9rem;
+  animation-delay: -1.5s;
+}
+
+.whisper-hello__lights span:nth-child(3) {
+  top: 40%;
+  right: 22%;
+  font-size: 1.45rem;
+  animation-delay: -0.35s;
+}
+
+.whisper-kicker {
+  margin: 0 0 0.45rem;
+  color: rgba(255, 224, 173, 0.78);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  line-height: 1.6;
+  letter-spacing: 0.14em;
+}
+
+.whisper-hello__title {
+  margin: 0.1rem 0 0.75rem;
+  color: #fff2d2;
+  font-family: var(--font-title);
+  font-size: clamp(2.25rem, 5.6vw, 3.35rem);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.07em;
+  text-shadow: 0 4px 34px rgba(255, 195, 112, 0.25);
+}
+
+.whisper-hello__sub {
+  margin: 0 auto 1.45rem;
+  color: rgba(237, 241, 255, 0.8);
+  font-family: var(--font-ui);
+  font-size: clamp(0.98rem, 2vw, 1.08rem);
+  line-height: 1.95;
+  letter-spacing: 0.03em;
+}
+
+.whisper-hello__sub span {
+  color: #ffe2a6;
+}
+
+.whisper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.85rem;
+  padding: 0.52rem 1.5rem;
+  border: 1px solid rgba(255, 232, 188, 0.6);
+  border-radius: 999px;
+  background: transparent;
+  color: #f9e9cc;
+  font-family: var(--font-title);
+  font-size: 1.04rem;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.09em;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.whisper-btn--gold {
+  border-color: rgba(255, 244, 216, 0.76);
+  background: linear-gradient(180deg, #ffedc6 0%, #f6c791 100%);
+  box-shadow:
+    0 10px 26px rgba(248, 192, 125, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  color: #432d29;
+}
+
+.whisper-btn--gold:hover {
+  background: linear-gradient(180deg, #fff3d8 0%, #f9d19e 100%);
+  box-shadow:
+    0 13px 30px rgba(248, 192, 125, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transform: translateY(-1px);
+}
+
+.whisper-btn:focus-visible {
+  outline: 2px solid #ffe2a6;
+  outline-offset: 3px;
+}
+
+.whisper-gift {
+  position: relative;
+  padding: 0.1rem 0 0.2rem;
+}
+
+.whisper-gift__kicker {
+  margin: -0.1rem 0 0.75rem;
+  color: rgba(255, 225, 175, 0.8);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  line-height: 1.7;
+  letter-spacing: 0.09em;
+}
+
+.whisper-gift__actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.15rem;
+}
+
+.whisper-art {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: clamp(9.2rem, 21vh, 12rem);
+  margin: 0 auto 0.2rem;
+}
+
+.whisper-art .fish-art {
+  position: relative;
+  z-index: 2;
+  width: min(70%, 15rem);
+  filter: drop-shadow(0 10px 17px rgba(2, 8, 22, 0.35));
+  animation: whisper-fish-float 4.4s ease-in-out infinite alternate;
+}
+
+.whisper-art__halo {
+  position: absolute;
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  width: min(17rem, 92%);
+  height: 10.2rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--whisper-glow, rgba(255, 222, 162, 0.3)) 0%, transparent 68%);
+  filter: blur(5px);
+  transform: translate(-50%, -50%);
+  animation: whisper-halo 4.2s ease-in-out infinite alternate;
+}
+
+.whisper-art__prop {
+  position: absolute;
+  z-index: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.whisper-art__spark {
+  position: absolute;
+  z-index: 3;
+  font-family: var(--font-title);
+  line-height: 1;
+  color: #fff2cd;
+  text-shadow: 0 0 14px currentColor;
+  animation: whisper-twinkle 3.2s ease-in-out infinite alternate;
+}
+
+.whisper-art__spark--a {
+  top: 18%;
+  left: 15%;
+  font-size: 1.25rem;
+}
+
+.whisper-art__spark--b {
+  top: 33%;
+  right: 13%;
+  font-size: 0.9rem;
+  animation-delay: -1.2s;
+}
+
+.whisper-art__spark--c {
+  bottom: 14%;
+  left: 21%;
+  font-size: 1.5rem;
+  animation-delay: -2.1s;
+}
+
+.whisper-art--dawn {
+  --whisper-glow: rgba(255, 173, 104, 0.42);
+}
+
+.whisper-art--dawn .whisper-art__prop {
+  top: 51%;
+  left: 50%;
+  width: 8.1rem;
+  height: 8.1rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 46% 42%, #fffbe8 0%, #ffdb8b 37%, #ffad74 71%, rgba(255, 157, 104, 0.1) 100%);
+  box-shadow:
+    0 0 0 0.42rem rgba(255, 238, 187, 0.07),
+    0 0 2.8rem 1rem rgba(255, 179, 109, 0.42);
+  opacity: 0.93;
+  transform: translate(-50%, -56%);
+}
+
+.whisper-art--day {
+  --whisper-glow: rgba(142, 222, 255, 0.36);
+}
+
+.whisper-art--day .whisper-art__prop {
+  top: 55%;
+  left: 50%;
+  width: 15rem;
+  height: 8.6rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    transparent 0%,
+    transparent 53%,
+    rgba(255, 161, 161, 0.66) 54% 59%,
+    rgba(255, 222, 150, 0.72) 60% 65%,
+    rgba(193, 242, 184, 0.64) 66% 71%,
+    rgba(153, 225, 255, 0.68) 72% 78%,
+    transparent 79%
+  );
+  opacity: 0.9;
+  transform: translate(-50%, -56%);
+}
+
+.whisper-art--dusk {
+  --whisper-glow: rgba(255, 151, 86, 0.42);
+}
+
+.whisper-art--dusk .whisper-art__prop {
+  top: 52%;
+  left: 50%;
+  width: 7.4rem;
+  height: 7.4rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe0 0%, #ffd481 31%, rgba(255, 163, 91, 0.58) 57%, rgba(255, 145, 87, 0.1) 79%, transparent 100%);
+  box-shadow:
+    0 0 0 0.5rem rgba(255, 214, 142, 0.08),
+    0 0 3rem 1rem rgba(255, 163, 94, 0.45);
+  transform: translate(-50%, -56%);
+}
+
+.whisper-art--dusk .whisper-art__prop::after {
+  content: "";
+  position: absolute;
+  inset: -21%;
+  border: 1px dashed rgba(255, 224, 167, 0.4);
+  border-radius: 50%;
+  animation: whisper-glow-orbit 16s linear infinite;
+}
+
+.whisper-art--starry {
+  --whisper-glow: rgba(255, 223, 155, 0.25);
+}
+
+.whisper-art--starry .whisper-art__prop {
+  top: 50%;
+  left: 50%;
+  width: 4.6rem;
+  height: 4.6rem;
+  border-radius: 50%;
+  box-shadow: inset -1.05rem -0.26rem 0 0 #ffe8ad;
+  filter: drop-shadow(0 0 12px rgba(255, 226, 155, 0.6));
+  transform: translate(-50%, -50%) translate(6rem, -2.7rem) rotate(-25deg);
+  animation: whisper-moon-glow 4s ease-in-out infinite alternate;
+}
+
+.whisper-art--midnight {
+  --whisper-glow: rgba(255, 222, 155, 0.3);
+}
+
+.whisper-art--midnight .whisper-art__prop {
+  top: 50%;
+  left: 50%;
+  width: 8.7rem;
+  height: 5.8rem;
+  border: 1px solid rgba(255, 227, 177, 0.65);
+  border-radius: 0.35rem;
+  background: linear-gradient(160deg, #ffefc7 0%, #edc98b 100%);
+  box-shadow:
+    0 8px 24px rgba(3, 9, 28, 0.42),
+    0 0 28px rgba(255, 214, 140, 0.24);
+  transform: translate(-50%, -56%) rotate(-7deg);
+}
+
+.whisper-art--midnight .whisper-art__prop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to top right, transparent 48.4%, rgba(168, 111, 64, 0.54) 49%, rgba(168, 111, 64, 0.54) 50.4%, transparent 51%),
+    linear-gradient(to bottom right, transparent 48.4%, rgba(168, 111, 64, 0.54) 49%, rgba(168, 111, 64, 0.54) 50.4%, transparent 51%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.whisper-art--midnight .whisper-art__prop::after {
+  content: "信";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: #a3594a;
+  color: #ffe8c7;
+  font-family: var(--font-title);
+  font-size: 0.82rem;
+  transform: translate(-50%, -54%);
+}
+
+.whisper-art--midnight .fish-art {
+  width: min(60%, 12.8rem);
+  margin-left: 1.1rem;
+}
+
+.whisper-paper {
+  position: relative;
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
+  overflow: hidden;
+  padding: clamp(1.15rem, 2.8vh, 1.55rem) clamp(1rem, 3vw, 1.9rem) clamp(1rem, 2.3vh, 1.35rem);
+  border: 1px solid rgba(255, 242, 219, 0.8);
+  border-radius: 1.25rem;
+  box-shadow:
+    0 18px 48px rgba(2, 7, 20, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  text-align: center;
+}
+
+.whisper-paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.22) 0.7px, transparent 0.9px);
+  background-size: 7px 7px;
+  opacity: 0.35;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 42%);
+  mask-image: linear-gradient(to bottom, #000, transparent 42%);
+}
+
+.whisper-paper > * {
+  position: relative;
+  z-index: 1;
+}
+
+.whisper-paper__seal {
+  position: absolute;
+  z-index: 2;
+  top: 0.82rem;
+  right: 0.9rem;
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 50%;
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  line-height: 1;
+  transform: rotate(7deg);
+}
+
+.whisper-paper__title {
+  margin: 0 auto 0.55rem;
+  font-family: var(--font-title);
+  font-weight: 500;
+  font-size: clamp(1.15rem, 3vw, 1.5rem);
+  line-height: 1.45;
+  letter-spacing: 0.08em;
+}
+
+.whisper-paper__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  font-family: var(--font-title);
+  font-size: clamp(1.42rem, 4.2vw, 2.02rem);
+  line-height: 1.6;
+  letter-spacing: 0.055em;
+  text-wrap: balance;
+}
+
+.whisper-paper__lines span {
+  display: block;
+}
+
+.whisper-paper__sign {
+  margin: 0.68rem 0 0;
+  font-family: var(--font-sans);
+  font-size: clamp(0.68rem, 1.5vw, 0.78rem);
+  line-height: 1.75;
+  letter-spacing: 0.045em;
+  opacity: 0.8;
+}
+
+.whisper-paper--dawn {
+  border-color: rgba(255, 239, 213, 0.85);
+  background:
+    radial-gradient(120% 100% at 10% 0%, rgba(255, 255, 255, 0.6), transparent 48%),
+    linear-gradient(155deg, #fff2db 0%, #ffd8ae 55%, #ffc195 100%);
+  color: #592f2b;
+}
+
+.whisper-paper--dawn .whisper-paper__seal {
+  border: 1px solid rgba(94, 45, 39, 0.22);
+  background: #c56e4d;
+  color: #fff4e2;
+}
+
+.whisper-paper--day {
+  border-color: rgba(236, 250, 255, 0.88);
+  background:
+    radial-gradient(100% 90% at 30% 0%, rgba(255, 255, 255, 0.75), transparent 55%),
+    linear-gradient(155deg, #ebfbff 0%, #c9f0ff 56%, #b5e2fa 100%);
+  color: #123f5e;
+}
+
+.whisper-paper--day .whisper-paper__seal {
+  border: 1px solid rgba(21, 86, 124, 0.22);
+  background: #3b8cbd;
+  color: #f4fcff;
+}
+
+.whisper-paper--dusk {
+  border-color: rgba(255, 216, 153, 0.5);
+  background:
+    radial-gradient(110% 90% at 50% 0%, rgba(255, 188, 113, 0.34), transparent 58%),
+    linear-gradient(155deg, #54284a 0%, #321f50 55%, #191836 100%);
+  box-shadow:
+    0 18px 48px rgba(8, 4, 24, 0.42),
+    inset 0 1px 0 rgba(255, 221, 172, 0.22);
+  color: #ffe9c4;
+}
+
+.whisper-paper--dusk .whisper-paper__seal {
+  border: 1px solid rgba(255, 231, 184, 0.55);
+  background: #ffd28a;
+  color: #3b2340;
+}
+
+.whisper-paper--starry {
+  border-color: rgba(255, 226, 165, 0.38);
+  background:
+    radial-gradient(100% 80% at 80% 0%, rgba(125, 164, 255, 0.24), transparent 58%),
+    linear-gradient(155deg, #1b2f5f 0%, #15214d 55%, #0c1634 100%);
+  box-shadow:
+    0 18px 48px rgba(3, 8, 25, 0.48),
+    inset 0 1px 0 rgba(255, 232, 187, 0.16);
+  color: #fdf0ca;
+}
+
+.whisper-paper--starry .whisper-paper__seal {
+  border: 1px solid rgba(255, 236, 191, 0.4);
+  background: #ffe3a0;
+  color: #14224a;
+}
+
+.whisper-paper--midnight {
+  border-color: rgba(255, 246, 220, 0.9);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 2.05rem, rgba(154, 123, 96, 0.12) 2.05rem calc(2.05rem + 1px)),
+    linear-gradient(160deg, #fff9ec 0%, #fcefd6 100%);
+  box-shadow:
+    0 20px 46px rgba(2, 7, 20, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  color: #42313e;
+  text-align: left;
+  padding-top: clamp(1.25rem, 3vh, 1.65rem);
+}
+
+.whisper-paper--midnight .whisper-paper__title {
+  margin-bottom: 0.42rem;
+  padding: 0 2rem;
+  color: #58394a;
+  font-size: clamp(1.22rem, 3.20vw, 1.56rem);
+  letter-spacing: 0.11em;
+  text-align: center;
+}
+
+.whisper-paper--midnight .whisper-paper__lines {
+  gap: 0.12rem;
+  padding: 0 0.2rem;
+  font-size: clamp(1.1rem, 3.15vw, 1.42rem);
+  line-height: 1.95;
+  letter-spacing: 0.04em;
+}
+
+.whisper-paper--midnight .whisper-paper__lines span:first-child {
+  font-size: 1.22em;
+  font-weight: 600;
+}
+
+.whisper-paper--midnight .whisper-paper__sign {
+  margin-top: 0.72rem;
+  font-size: clamp(0.75rem, 1.7vw, 0.88rem);
+  text-align: right;
+  opacity: 0.86;
+}
+
+.whisper-paper--midnight .whisper-paper__seal {
+  border: 1px solid rgba(255, 236, 205, 0.5);
+  background: #a65d4d;
+  color: #ffeccf;
+  box-shadow: 0 2px 6px rgba(90, 50, 30, 0.24);
+}
+
+/* 图鉴里的「小鱼带来的话」 */
+
+.whisper-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.whisper-shelf__lead {
+  margin: 0 0 0.15rem;
+  color: rgba(235, 239, 251, 0.76);
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  line-height: 1.85;
+  letter-spacing: 0.02em;
+}
+
+.whisper-shelf__lead strong {
+  color: #ffe1a7;
+  font-weight: 600;
+}
+
+.whisper-shelf__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.whisper-card {
+  position: relative;
+  display: block;
+  padding: 0.86rem 1rem 0.82rem;
+  overflow: hidden;
+  border: 1px solid rgba(171, 198, 255, 0.2);
+  border-radius: 0.95rem;
+  background: linear-gradient(150deg, rgba(31, 56, 103, 0.7), rgba(18, 34, 69, 0.6));
+}
+
+.whisper-card__top {
+  display: grid;
+  grid-template-columns: 5.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem 1rem;
+}
+
+.whisper-card__head {
+  min-width: 0;
+}
+
+.whisper-card--dawn {
+  border-color: rgba(255, 207, 164, 0.34);
+  background: linear-gradient(150deg, rgba(116, 67, 77, 0.5), rgba(43, 34, 73, 0.62));
+}
+
+.whisper-card--day {
+  border-color: rgba(167, 225, 252, 0.3);
+  background: linear-gradient(150deg, rgba(37, 86, 123, 0.52), rgba(20, 42, 80, 0.6));
+}
+
+.whisper-card--dusk {
+  border-color: rgba(255, 196, 130, 0.4);
+  background: linear-gradient(150deg, rgba(94, 48, 92, 0.62), rgba(29, 28, 72, 0.66));
+}
+
+.whisper-card--starry {
+  border-color: rgba(181, 204, 255, 0.32);
+  background: linear-gradient(150deg, rgba(28, 51, 106, 0.75), rgba(12, 26, 63, 0.7));
+}
+
+.whisper-card--midnight {
+  border-color: rgba(255, 224, 164, 0.34);
+  background: linear-gradient(150deg, rgba(37, 39, 82, 0.74), rgba(12, 20, 48, 0.74));
+}
+
+.whisper-card__art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 5.2rem;
+  height: 4rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.whisper-card__art .fish-art {
+  width: 4.3rem;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
+}
+
+.whisper-card__meta {
+  margin: 0 0 0.18rem;
+  color: rgba(255, 224, 173, 0.76);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+}
+
+.whisper-card__title {
+  margin: 0 0 0.25rem;
+  color: #fdf1d6;
+  font-family: var(--font-title);
+  font-size: 1.35rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.05em;
+}
+
+.whisper-card__date {
+  display: block;
+  color: rgba(219, 231, 255, 0.58);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+}
+
+.whisper-card__quote {
+  margin: 0.62rem 0 0;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(190, 209, 250, 0.13);
+  color: rgba(243, 244, 252, 0.86);
+  font-family: var(--font-ui);
+  font-size: 0.94rem;
+  line-height: 1.8;
+  letter-spacing: 0.02em;
+}
+
+.whisper-card__replay {
+  display: block;
+  min-height: 2.35rem;
+  margin: 0.6rem 0 0 auto;
+  padding: 0.35rem 0.95rem;
+  border: 1px solid rgba(255, 225, 172, 0.46);
+  border-radius: 999px;
+  background: rgba(255, 220, 160, 0.09);
+  color: #ffe4b3;
+  font-family: var(--font-title);
+  font-size: 0.94rem;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+
+.whisper-card__replay:hover {
+  border-color: rgba(255, 233, 191, 0.78);
+  background: rgba(255, 220, 160, 0.17);
+  transform: translateY(-1px);
+}
+
+.whisper-card__replay:focus-visible {
+  outline: 2px solid #ffe0a4;
+  outline-offset: 3px;
+}
+
+.whisper-card--locked {
+  border-color: rgba(164, 188, 235, 0.16);
+  background: linear-gradient(150deg, rgba(25, 41, 76, 0.5), rgba(13, 24, 52, 0.5));
+  opacity: 0.86;
+}
+
+.whisper-card__art--sealed {
+  border: 1px dashed rgba(185, 203, 244, 0.19);
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(205, 218, 246, 0.48);
+  font-family: var(--font-title);
+  font-size: 1.95rem;
+}
+
+.whisper-card--locked .whisper-card__meta {
+  color: rgba(191, 208, 245, 0.54);
+}
+
+.whisper-card--locked .whisper-card__title {
+  color: rgba(223, 231, 250, 0.62);
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+}
+
+.whisper-card__seal {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 1.95rem;
+  height: 1.95rem;
+  border: 1px solid rgba(255, 216, 150, 0.42);
+  border-radius: 50%;
+  background: rgba(255, 216, 150, 0.12);
+  color: #ffe0a6;
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  transform: rotate(6deg);
+}
+
+.whisper-card__hint {
+  margin: 0;
+  color: rgba(217, 228, 251, 0.56);
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
+  line-height: 1.8;
+}
+
+.whisper-shelf__note {
+  margin: 0.15rem 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.85rem;
+  background: rgba(255, 222, 161, 0.065);
+  color: rgba(232, 238, 252, 0.64);
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
+  line-height: 1.85;
+  text-align: center;
+}
+
+/* 小屏：新抽屉里的三枚页签、彩蛋信件与卡片 */
+
+@media (max-width: 699px) {
+  .fishing-tabs {
+    gap: 0.3rem;
+  }
+
+  .fishing-tab {
+    gap: 0.32rem;
+    padding: 0.3rem 0.62rem;
+    font-size: 0.93rem;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .fishing-tab span {
+    font-size: 0.63rem;
+    letter-spacing: 0;
+  }
+
+  .fishing-whisper {
+    padding: 0.65rem 0.6rem;
+  }
+
+  .fishing-whisper__card {
+    padding: 1.05rem 0.95rem 1.12rem;
+    border-radius: 1.5rem;
+  }
+
+  .whisper-art {
+    height: clamp(8rem, 20vh, 10.2rem);
+  }
+
+  .whisper-art .fish-art {
+    width: min(73%, 13rem);
+  }
+
+  .whisper-art--day .whisper-art__prop {
+    width: 12.4rem;
+    height: 7.4rem;
+  }
+
+  .whisper-art--midnight .fish-art {
+    width: min(58%, 10.8rem);
+  }
+
+  .whisper-gift__kicker {
+    margin-bottom: 0.62rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.045em;
+  }
+
+  .whisper-paper {
+    padding: 1.05rem 0.9rem 0.92rem;
+    border-radius: 1.05rem;
+  }
+
+  .whisper-paper__title {
+    padding: 0 1.9rem;
+    font-size: clamp(1.02rem, 4.5vw, 1.25rem);
+    line-height: 1.55;
+  }
+
+  .whisper-paper__seal {
+    top: 0.7rem;
+    right: 0.74rem;
+    width: 1.85rem;
+    height: 1.85rem;
+    font-size: 0.82rem;
+  }
+
+  .whisper-paper__lines {
+    gap: 0.22rem;
+    font-size: clamp(1.36rem, 6vw, 1.82rem);
+    line-height: 1.62;
+  }
+
+  .whisper-paper__sign {
+    margin-top: 0.52rem;
+    font-size: 0.68rem;
+  }
+
+  .whisper-paper--midnight .whisper-paper__title {
+    padding: 0 1.9rem;
+    font-size: clamp(1.05rem, 4.5vw, 1.28rem);
+  }
+
+  .whisper-paper--midnight .whisper-paper__lines {
+    padding: 0;
+    font-size: clamp(1.02rem, 4.25vw, 1.22rem);
+    line-height: 1.9;
+  }
+
+  .whisper-paper--midnight .whisper-paper__sign {
+    margin-top: 0.48rem;
+    font-size: 0.68rem;
+  }
+
+  .whisper-card {
+    padding: 0.78rem 0.8rem;
+  }
+
+  .whisper-card__top {
+    grid-template-columns: 4.2rem minmax(0, 1fr) auto;
+    gap: 0.55rem 0.78rem;
+  }
+
+  .whisper-card__art {
+    width: 4.2rem;
+    height: 3.5rem;
+  }
+
+  .whisper-card__art .fish-art {
+    width: 3.5rem;
+  }
+
+  .whisper-card__replay {
+    min-height: 2.1rem;
+    margin-top: 0.5rem;
+    padding: 0.22rem 0.83rem;
+    font-size: 0.86rem;
+  }
+
+  .whisper-shelf__lead {
+    font-size: 0.9rem;
+  }
+
+  .whisper-shelf__list {
+    gap: 0.58rem;
+  }
+
+  .whisper-card__title {
+    font-size: 1.22rem;
+  }
+
+  .whisper-card__quote {
+    font-size: 0.9rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .fishing-tabs {
+    flex-wrap: wrap;
+    row-gap: 0.28rem;
+  }
+
+  .fishing-tab {
+    font-size: 0.88rem;
+    padding: 0.25rem 0.55rem;
+  }
+
+  .fishing-tab--whispers {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+
+  .fishing-whisper__card {
+    padding: 0.9rem 0.72rem 0.98rem;
+    border-radius: 1.3rem;
+  }
+
+  .whisper-kicker {
+    margin-bottom: 0.3rem;
+    font-size: 0.68rem;
+  }
+
+  .whisper-hello__lights {
+    height: 2.4rem;
+  }
+
+  .whisper-hello__title {
+    margin-bottom: 0.55rem;
+    font-size: clamp(2rem, 10vw, 2.55rem);
+  }
+
+  .whisper-hello__sub {
+    margin-bottom: 1.05rem;
+    font-size: 0.92rem;
+    line-height: 1.8;
+  }
+
+  .whisper-btn {
+    min-height: 2.65rem;
+    padding: 0.45rem 1.12rem;
+    font-size: 0.96rem;
+  }
+
+  .whisper-art {
+    height: 7.8rem;
+  }
+
+  .whisper-art .fish-art {
+    width: min(73%, 11.2rem);
+  }
+
+  .whisper-art__halo {
+    height: 8.4rem;
+  }
+
+  .whisper-art--dawn .whisper-art__prop {
+    width: 6.4rem;
+    height: 6.4rem;
+  }
+
+  .whisper-art--dusk .whisper-art__prop {
+    width: 6rem;
+    height: 6rem;
+  }
+
+  .whisper-art--day .whisper-art__prop {
+    width: 11.2rem;
+    height: 6.8rem;
+  }
+
+  .whisper-art--starry .whisper-art__prop {
+    width: 3.3rem;
+    height: 3.3rem;
+    box-shadow: inset -0.76rem -0.2rem 0 0 #ffe8ad;
+    transform: translate(-50%, -50%) translate(4.6rem, -2.35rem) rotate(-25deg);
+  }
+
+  .whisper-art--midnight .whisper-art__prop {
+    width: 6.8rem;
+    height: 4.5rem;
+  }
+
+  .whisper-art--midnight .whisper-art__prop::after {
+    width: 1.42rem;
+    height: 1.42rem;
+    font-size: 0.68rem;
+  }
+
+  .whisper-gift__kicker {
+    margin-bottom: 0.52rem;
+    font-size: 0.61rem;
+    letter-spacing: 0.025em;
+  }
+
+  .whisper-paper {
+    padding: 0.9rem 0.72rem 0.78rem;
+  }
+
+  .whisper-paper__title {
+    margin-bottom: 0.42rem;
+    padding: 0 1.6rem;
+    font-size: 1.15rem;
+  }
+
+  .whisper-paper__seal {
+    top: 0.55rem;
+    right: 0.55rem;
+    width: 1.6rem;
+    height: 1.6rem;
+    font-size: 0.72rem;
+  }
+
+  .whisper-paper__lines {
+    font-size: clamp(1.27rem, 6.6vw, 1.5rem);
+  }
+
+  .whisper-paper__sign {
+    margin-top: 0.42rem;
+    font-size: 0.62rem;
+    line-height: 1.6;
+  }
+
+  .whisper-paper--midnight .whisper-paper__title {
+    font-size: 1.12rem;
+  }
+
+  .whisper-paper--midnight .whisper-paper__lines {
+    font-size: 1.02rem;
+    line-height: 1.84;
+  }
+
+  .whisper-gift__actions {
+    margin-top: 0.85rem;
+  }
+}
+
+/* 横屏手机：把礼物摊开成小小的左右页，让高个子信件放得下 */
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .fishing-whisper {
+    padding: 0.42rem 0.7rem;
+  }
+
+  .fishing-whisper__card {
+    width: min(100%, 46rem);
+    max-height: calc(100dvh - 0.84rem);
+    padding: 0.65rem 1.2rem 0.78rem;
+    border-radius: 1.25rem;
+  }
+
+  .whisper-hello {
+    padding: 0.05rem 0;
+  }
+
+  .whisper-hello__lights {
+    height: 2.1rem;
+    margin-bottom: 0.05rem;
+  }
+
+  .whisper-kicker {
+    margin-bottom: 0.15rem;
+    font-size: 0.65rem;
+  }
+
+  .whisper-hello__title {
+    margin-bottom: 0.25rem;
+    font-size: 1.85rem;
+  }
+
+  .whisper-hello__sub {
+    margin-bottom: 0.65rem;
+    font-size: 0.88rem;
+    line-height: 1.7;
+  }
+
+  .whisper-btn {
+    min-height: 2.25rem;
+    padding: 0.35rem 1.15rem;
+    font-size: 0.95rem;
+  }
+
+  .whisper-gift {
+    display: grid;
+    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(0.7rem, 2vw, 1.4rem);
+    padding: 0;
+    text-align: center;
+  }
+
+  .whisper-art {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    min-height: 8rem;
+    height: 100%;
+    margin: 0;
+  }
+
+  .whisper-art .fish-art {
+    width: 90%;
+  }
+
+  .whisper-art__halo {
+    width: 14rem;
+    height: 9rem;
+  }
+
+  .whisper-art--midnight .fish-art {
+    width: 78%;
+    margin-left: 0.4rem;
+  }
+
+  .whisper-gift__kicker {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+    margin: 0 0 0.2rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.04em;
+  }
+
+  .whisper-paper {
+    grid-column: 2;
+    grid-row: 2;
+    width: 100%;
+    max-width: none;
+    padding: 0.58rem 0.88rem 0.6rem;
+    border-radius: 0.88rem;
+  }
+
+  .whisper-paper__title {
+    margin-bottom: 0.16rem;
+    padding: 0 1.5rem;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .whisper-paper__seal {
+    top: 0.36rem;
+    right: 0.46rem;
+    width: 1.48rem;
+    height: 1.48rem;
+    font-size: 0.66rem;
+  }
+
+  .whisper-paper__lines {
+    gap: 0.07rem;
+    font-size: clamp(0.98rem, 2.5vw, 1.27rem);
+    line-height: 1.52;
+    letter-spacing: 0.035em;
+  }
+
+  .whisper-paper__sign {
+    margin-top: 0.26rem;
+    font-size: 0.61rem;
+    line-height: 1.55;
+  }
+
+  .whisper-paper--midnight .whisper-paper__title {
+    padding: 0 1.4rem;
+    font-size: 0.96rem;
+  }
+
+  .whisper-paper--midnight .whisper-paper__lines {
+    gap: 0.03rem;
+    padding: 0;
+    font-size: clamp(0.86rem, 2.2vw, 1.03rem);
+    line-height: 1.56;
+  }
+
+  .whisper-paper--midnight .whisper-paper__sign {
+    margin-top: 0.2rem;
+    font-size: 0.57rem;
+  }
+
+  .whisper-gift__actions {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+    margin-top: 0.42rem;
+  }
+
+  .whisper-gift__actions .whisper-btn {
+    min-height: 2.05rem;
+    padding: 0.25rem 1.05rem;
+    font-size: 0.9rem;
+  }
+
+  .whisper-shelf,
+  .whisper-shelf__list {
+    gap: 0.45rem;
+  }
+
+  .whisper-card {
+    padding: 0.52rem 0.72rem;
+  }
+
+  .whisper-card__top {
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
+    gap: 0.4rem 0.65rem;
+  }
+
+  .whisper-card__art {
+    width: 4rem;
+    height: 3rem;
+  }
+
+  .whisper-card__art .fish-art {
+    width: 3.4rem;
+  }
+
+  .whisper-card__title {
+    font-size: 1.15rem;
+  }
+
+  .whisper-card__replay {
+    min-height: 1.95rem;
+    margin-top: 0.35rem;
+    padding: 0.2rem 0.75rem;
+    font-size: 0.82rem;
+  }
+}
+
+@keyframes whisper-twinkle {
+  from {
+    opacity: 0.35;
+    transform: scale(0.82) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.15) rotate(8deg);
+  }
+}
+
+@keyframes whisper-fish-float {
+  from {
+    transform: translateY(4px) rotate(-1.4deg);
+  }
+  to {
+    transform: translateY(-5px) rotate(1.4deg);
+  }
+}
+
+@keyframes whisper-halo {
+  from {
+    opacity: 0.68;
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+
+@keyframes whisper-glow-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes whisper-moon-glow {
+  from {
+    filter: drop-shadow(0 0 7px rgba(255, 226, 155, 0.46));
+  }
+  to {
+    filter: drop-shadow(0 0 16px rgba(255, 226, 155, 0.66));
+  }
+}
+
 /* ---------- 尊重“少一点动态效果”的设置 ---------- */
 
 @media (prefers-reduced-motion: reduce) {
