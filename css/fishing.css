@@ -1,6 +1,7 @@
 /* =========================================================
    水边的小游戏 · fishing.css
-   五段水色、十五种梦鱼。全部用 CSS 与内联 SVG 画成，
+   五段水色、十五种梦鱼。界面与小鱼用 CSS 和内联 SVG 画成；
+   五段风景借用了晓星拍下的晨昏、云层与夜湖照片，全部存在本站，
    不加载外部字体、图片或脚本。
    ========================================================= */
 
@@ -595,20 +596,61 @@
   animation-duration: 7.8s;
 }
 
-/* 晚霞时，照片直接接管水面与天空。 */
+/* 白天只借一张湛蓝的云层当天空；山、水面、灯塔仍由下面的图层接着画。 */
+.fish-day-sky {
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 28%;
+  opacity: 0;
+  filter: saturate(0.96) brightness(1.02);
+  transition: opacity 1.35s var(--ease-soft);
+}
+
+.fishing-world[data-period="day"] .fish-day-sky {
+  opacity: 1;
+}
+
+.fishing-world[data-period="day"] .fish-clouds {
+  opacity: 0.2;
+}
+
+/* 清晨、晚霞、星夜、深夜：真实照片直接接管天空与水面。 */
 .fish-photo {
   inset: 0;
   z-index: 7;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 54%;
   opacity: 0;
-  filter: saturate(0.94) brightness(0.94);
+  filter: saturate(0.97);
   transition: opacity 1.35s var(--ease-soft);
 }
 
-.fishing-world[data-period="dusk"] .fish-photo {
+.fish-photo--dawn {
+  object-position: 50% 48%;
+}
+
+.fish-photo--dusk {
+  object-position: 28% 52%;
+  filter: saturate(0.96) brightness(0.97);
+}
+
+.fish-photo--starry {
+  object-position: 50% 36%;
+}
+
+.fish-photo--midnight {
+  object-position: 50% 72%;
+  filter: saturate(0.96) brightness(0.98);
+}
+
+.fishing-world[data-period="dawn"] .fish-photo--dawn,
+.fishing-world[data-period="dusk"] .fish-photo--dusk,
+.fishing-world[data-period="starry"] .fish-photo--starry,
+.fishing-world[data-period="midnight"] .fish-photo--midnight {
   opacity: 1;
 }
 
@@ -622,8 +664,74 @@
   transition: opacity 1.35s var(--ease-soft);
 }
 
-.fishing-world[data-period="dusk"] .fish-photo__veil {
+.fishing-world[data-period="dawn"] .fish-photo__veil,
+.fishing-world[data-period="dusk"] .fish-photo__veil,
+.fishing-world[data-period="starry"] .fish-photo__veil,
+.fishing-world[data-period="midnight"] .fish-photo__veil {
   opacity: 1;
+}
+
+.fishing-world[data-period="dawn"] .fish-photo__veil {
+  background:
+    linear-gradient(180deg, rgba(21, 15, 35, 0.56) 0%, rgba(35, 22, 34, 0.22) 17%, rgba(38, 21, 24, 0.02) 34%, rgba(25, 15, 23, 0) 53%, rgba(16, 11, 24, 0.68) 100%),
+    radial-gradient(ellipse at 50% 52%, transparent 48%, rgba(18, 11, 22, 0.24) 100%);
+}
+
+.fishing-world[data-period="starry"] .fish-photo__veil {
+  background:
+    linear-gradient(180deg, rgba(3, 9, 25, 0.58) 0%, rgba(5, 13, 34, 0.14) 24%, rgba(6, 15, 35, 0.02) 52%, rgba(3, 9, 23, 0.72) 100%),
+    radial-gradient(ellipse at 50% 52%, transparent 48%, rgba(2, 7, 20, 0.32) 100%);
+}
+
+.fishing-world[data-period="midnight"] .fish-photo__veil {
+  background:
+    linear-gradient(180deg, rgba(2, 5, 20, 0.56) 0%, rgba(3, 8, 25, 0.12) 26%, rgba(3, 8, 24, 0.12) 54%, rgba(2, 6, 18, 0.72) 100%),
+    radial-gradient(ellipse at 50% 48%, transparent 46%, rgba(1, 5, 18, 0.34) 100%);
+}
+
+/* 深夜的蓝色厚云上，让月牙、星星与大肥鱼继续守夜。 */
+.fishing-world[data-period="midnight"] .fish-stars,
+.fishing-world[data-period="midnight"] .fish-orb--moon,
+.fishing-world[data-period="midnight"] .fish-whale {
+  z-index: 9;
+}
+
+.fishing-world[data-period="midnight"] .fish-whale {
+  opacity: 0.42;
+  filter: drop-shadow(0 0 28px rgba(112, 190, 255, 0.28));
+}
+
+/* 星夜的月光湖上，留几粒自己画的星，再让大肥鱼游过云边。 */
+.fishing-world[data-period="starry"] .fish-stars,
+.fishing-world[data-period="starry"] .fish-whale {
+  z-index: 9;
+}
+
+.fishing-world[data-period="starry"] .fish-whale {
+  opacity: 0.26;
+  filter: drop-shadow(0 0 24px rgba(145, 180, 255, 0.24));
+}
+
+@media (max-width: 699px) {
+  .fish-photo--dawn {
+    object-position: 50% 46%;
+  }
+
+  .fish-photo--dusk {
+    object-position: 24% 52%;
+  }
+
+  .fish-photo--starry {
+    object-position: 50% 40%;
+  }
+
+  .fish-photo--midnight {
+    object-position: 50% 68%;
+  }
+
+  .fish-day-sky {
+    object-position: 50% 32%;
+  }
 }
 
 /* ---------- 鱼竿、鱼线、浮标 ---------- */
@@ -1851,8 +1959,24 @@
     left: -1%;
   }
 
-  .fish-photo {
-    object-position: 50% 57%;
+  .fish-photo--dawn {
+    object-position: 50% 50%;
+  }
+
+  .fish-photo--dusk {
+    object-position: 28% 52%;
+  }
+
+  .fish-photo--starry {
+    object-position: 50% 64%;
+  }
+
+  .fish-photo--midnight {
+    object-position: 50% 76%;
+  }
+
+  .fish-day-sky {
+    object-position: 50% 30%;
   }
 
   .fishing-bottom {
